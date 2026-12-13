@@ -13,6 +13,20 @@
 
     <string name="perm_secure_title">Direct switching · %s</string>
     <string name="perm_secure_desc">A one-time ADB grant enables true one-tap switching everywhere. Without it, every switch opens the system picker dialog (one extra step).</string>
+    <string name="perm_shizuku_title">Shizuku authorization · %s</string>
+    <string name="perm_shizuku_desc">No PC needed: install and start Shizuku (via wireless debugging or root), then tap Authorize to enable direct switching.</string>
+    <string name="shizuku_not_installed">not installed</string>
+    <string name="shizuku_not_running">not running</string>
+    <string name="shizuku_not_granted">not authorized</string>
+    <string name="shizuku_ready">ready</string>
+    <string name="shizuku_install">Install Shizuku</string>
+    <string name="shizuku_how_to_start">How to start</string>
+    <string name="shizuku_authorize">Authorize</string>
+    <string name="shizuku_grant">Grant direct switching</string>
+    <string name="shizuku_start_title">Start Shizuku first</string>
+    <string name="shizuku_start_text">Shizuku is installed but not running.\n\n1. Open the Shizuku app.\n2. On Android 11+, tap \"Start via Wireless Debugging\" and follow its pairing steps (a computer is not needed).\n3. When Shizuku shows Running, come back and tap Authorize.</string>
+    <string name="toast_shizuku_granted">Direct switching granted via Shizuku</string>
+    <string name="toast_shizuku_failed">Grant failed — is Shizuku running?</string>
     <string name="perm_overlay_title">Display over other apps · %s</string>
     <string name="perm_notif_title">Notifications · %s</string>
     <string name="status_ok">granted</string>

@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,12 +17,15 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import rikka.shizuku.Shizuku
 
 class MainActivity : Activity() {
 
     private lateinit var textMode: TextView
     private lateinit var textSecure: TextView
     private lateinit var btnSecure: Button
+    private lateinit var textShizuku: TextView
+    private lateinit var btnShizuku: Button
     private lateinit var textOverlay: TextView
     private lateinit var btnOverlay: Button
     private lateinit var textNotif: TextView
@@ -43,6 +47,8 @@ class MainActivity : Activity() {
         textMode = findViewById(R.id.text_mode)
         textSecure = findViewById(R.id.text_secure)
         btnSecure = findViewById(R.id.btn_secure)
+        textShizuku = findViewById(R.id.text_shizuku)
+        btnShizuku = findViewById(R.id.btn_shizuku)
         textOverlay = findViewById(R.id.text_overlay)
         btnOverlay = findViewById(R.id.btn_overlay)
         textNotif = findViewById(R.id.text_notif)
@@ -52,6 +58,26 @@ class MainActivity : Activity() {
         swNotification = findViewById(R.id.sw_notification)
 
         btnSecure.setOnClickListener { showAdbGuide() }
+
+        btnShizuku.setOnClickListener {
+            when {
+                ImeSwitcher.canDirectSwitch(this) -> refresh()
+                !ShizukuHelper.installed(this) -> ShizukuHelper.openDownloadPage(this)
+                !ShizukuHelper.running() -> showShizukuStartGuide()
+                !ShizukuHelper.permitted() -> ShizukuHelper.requestPermission(this)
+                else -> tryGrantViaShizuku()
+            }
+        }
+        // Shizuku binder may appear/authorize while we're open; keep in sync.
+        Shizuku.addBinderReceivedListenerSticky { runOnUiThread { refresh() } }
+        Shizuku.addRequestPermissionResultListener { requestCode, grantResult ->
+            if (requestCode == ShizukuHelper.REQUEST_CODE) {
+                runOnUiThread {
+                    if (grantResult == PackageManager.PERMISSION_GRANTED) tryGrantViaShizuku()
+                    refresh()
+                }
+            }
+        }
         btnOverlay.setOnClickListener {
             startActivity(
                 Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
@@ -151,6 +177,28 @@ class MainActivity : Activity() {
         )
         btnSecure.visibility = if (ImeSwitcher.canDirectSwitch(this)) Button.GONE else Button.VISIBLE
 
+        findViewById<LinearLayout>(R.id.row_shizuku).visibility =
+            if (ImeSwitcher.canDirectSwitch(this)) LinearLayout.GONE else LinearLayout.VISIBLE
+        if (!ImeSwitcher.canDirectSwitch(this)) {
+            textShizuku.text = getString(
+                R.string.perm_shizuku_title,
+                when {
+                    !ShizukuHelper.installed(this) -> getString(R.string.shizuku_not_installed)
+                    !ShizukuHelper.running() -> getString(R.string.shizuku_not_running)
+                    !ShizukuHelper.permitted() -> getString(R.string.shizuku_not_granted)
+                    else -> getString(R.string.shizuku_ready)
+                }
+            )
+            btnShizuku.setText(
+                when {
+                    !ShizukuHelper.installed(this) -> R.string.shizuku_install
+                    !ShizukuHelper.running() -> R.string.shizuku_how_to_start
+                    !ShizukuHelper.permitted() -> R.string.shizuku_authorize
+                    else -> R.string.shizuku_grant
+                }
+            )
+        }
+
         textOverlay.text = getString(
             R.string.perm_overlay_title,
             if (Settings.canDrawOverlays(this)) getString(R.string.status_ok) else getString(R.string.status_no)
@@ -239,6 +287,27 @@ class MainActivity : Activity() {
             }
             imeContainer.addView(row)
         }
+    }
+
+    private fun tryGrantViaShizuku() {
+        ShizukuHelper.grantSelf(this) { ok ->
+            runOnUiThread {
+                Toast.makeText(
+                    this,
+                    getString(if (ok) R.string.toast_shizuku_granted else R.string.toast_shizuku_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
+                refresh()
+            }
+        }
+    }
+
+    private fun showShizukuStartGuide() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.shizuku_start_title)
+            .setMessage(R.string.shizuku_start_text)
+            .setPositiveButton(R.string.close, null)
+            .show()
     }
 
     private fun showAdbGuide() {

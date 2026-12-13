@@ -21,10 +21,15 @@ Since Android 10, a normal app cannot silently change the system keyboard. Input
 
 | Mode | Requirement | Experience |
 | --- | --- | --- |
-| **Direct switching** (recommended) | One-time ADB grant of `WRITE_SECURE_SETTINGS` | True one-tap switch, no dialogs |
+| **Direct switching** (recommended) | Grant `WRITE_SECURE_SETTINGS` once — via **Shizuku** or **ADB** | True one-tap switch, no dialogs |
 | **System picker** (fallback) | Nothing — works out of the box | Every switch opens the system IME picker (one extra tap) |
 
-**One-time ADB grant** (about 30 seconds):
+**Option A — Shizuku (no computer needed):**
+
+1. Install [Shizuku](https://github.com/RikkaApps/Shizuku) and start it (via wireless debugging on Android 11+, or root).
+2. Open InputSwitch → tap **Authorize** next to the Shizuku row. Done.
+
+**Option B — ADB (about 30 seconds):**
 
 1. Enable USB or wireless debugging on your phone.
 2. From a computer with ADB installed, run:
@@ -52,7 +57,7 @@ InputSwitch has **no network permission** at all — it cannot connect to the in
 
 | Permission | Why |
 | --- | --- |
-| `WRITE_SECURE_SETTINGS` | Direct IME switching (optional, via ADB) |
+| `WRITE_SECURE_SETTINGS` | Direct IME switching (optional, via Shizuku or ADB) |
 | `SYSTEM_ALERT_WINDOW` | Floating bubble |
 | `POST_NOTIFICATIONS` | Persistent switcher notification |
 | `FOREGROUND_SERVICE` | Keeps the bubble / notification alive |
@@ -61,7 +66,7 @@ InputSwitch has **no network permission** at all — it cannot connect to the in
 ### Requirements
 
 - Android 8.0+ (API 26)
-- No third-party libraries — only the Kotlin standard library
+- Only third-party code: the official, tiny Shizuku API (optional, ~50 KB)
 
 ## License
 
@@ -86,10 +91,15 @@ InputSwitch has **no network permission** at all — it cannot connect to the in
 
 | 模式 | 前提 | 体验 |
 | --- | --- | --- |
-| **一键直切**（推荐） | 通过 ADB 授权一次 `WRITE_SECURE_SETTINGS` | 真正的一键切换，无任何弹窗 |
+| **一键直切**（推荐） | 授权一次 `WRITE_SECURE_SETTINGS` —— **Shizuku** 或 **ADB** 任选 | 真正的一键切换，无任何弹窗 |
 | **系统选择器**（回退） | 无需任何操作，开箱即用 | 每次切换弹出系统输入法选择框（多一步） |
 
-**一次性 ADB 授权**（约 30 秒）：
+**方式一 —— Shizuku（无需电脑）：**
+
+1. 安装并启动 [Shizuku](https://github.com/RikkaApps/Shizuku)（Android 11+ 可用无线调试启动，或 Root 启动）。
+2. 打开 InputSwitch → 点击 Shizuku 行的「授权」。完成。
+
+**方式二 —— ADB（约 30 秒）：**
 
 1. 手机开启 USB 调试或无线调试。
 2. 电脑执行：
@@ -117,7 +127,7 @@ InputSwitch **没有申请网络权限** —— 无法联网，无广告、无�
 
 | 权限 | 用途 |
 | --- | --- |
-| `WRITE_SECURE_SETTINGS` | 一键直切输入法（可选，ADB 授权） |
+| `WRITE_SECURE_SETTINGS` | 一键直切输入法（可选，Shizuku 或 ADB 授权） |
 | `SYSTEM_ALERT_WINDOW` | 悬浮球 |
 | `POST_NOTIFICATIONS` | 常驻切换通知 |
 | `FOREGROUND_SERVICE` | 维持悬浮球 / 通知 |
@@ -126,7 +136,7 @@ InputSwitch **没有申请网络权限** —— 无法联网，无广告、无�
 ### 系统要求
 
 - Android 8.0+（API 26）
-- 零第三方依赖 —— 仅使用 Kotlin 标准库
+- 唯一的第三方依赖：官方 Shizuku API（可选功能，约 50 KB）
 
 ## 许可证
 

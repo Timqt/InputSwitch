@@ -12,6 +12,20 @@
 
     <string name="perm_secure_title">一键直切 · %s</string>
     <string name="perm_secure_desc">通过 ADB 授权一次后，所有入口都能真正一键切换。未授权时，每次切换会弹出系统选择框（多一步）。</string>
+    <string name="perm_shizuku_title">Shizuku 授权 · %s</string>
+    <string name="perm_shizuku_desc">无需电脑：安装并启动 Shizuku（无线调试或 Root 方式），点击「授权」即可开启一键直切。</string>
+    <string name="shizuku_not_installed">未安装</string>
+    <string name="shizuku_not_running">未运行</string>
+    <string name="shizuku_not_granted">未授权</string>
+    <string name="shizuku_ready">就绪</string>
+    <string name="shizuku_install">安装 Shizuku</string>
+    <string name="shizuku_how_to_start">启动教程</string>
+    <string name="shizuku_authorize">授权</string>
+    <string name="shizuku_grant">授权直切权限</string>
+    <string name="shizuku_start_title">请先启动 Shizuku</string>
+    <string name="shizuku_start_text">Shizuku 已安装但未运行。\n\n1. 打开 Shizuku 应用。\n2. Android 11 及以上可点「通过无线调试启动」，按提示完成配对（无需电脑）。\n3. Shizuku 显示「运行中」后回到本应用，点击「授权」。</string>
+    <string name="toast_shizuku_granted">已通过 Shizuku 开启一键直切</string>
+    <string name="toast_shizuku_failed">授权失败——请确认 Shizuku 正在运行</string>
     <string name="perm_overlay_title">悬浮窗权限 · %s</string>
     <string name="perm_notif_title">通知权限 · %s</string>
     <string name="status_ok">已授权</string>

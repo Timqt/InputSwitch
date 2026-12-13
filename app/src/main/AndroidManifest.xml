@@ -12,6 +12,11 @@
     <!-- Restore floating bubble / notification after reboot -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Package visibility (Android 11+): detect the Shizuku manager app -->
+    <queries>
+        <package android:name="moe.shizuku.privileged.api" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -53,6 +58,15 @@
 
         <!-- Handles switch actions from the notification and the floating panel -->
         <receiver android:name=".SwitchReceiver" android:exported="false" />
+
+        <!-- Shizuku bridge: required for Shizuku authorization support -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
         <receiver android:name=".BootReceiver" android:exported="false">
             <intent-filter>
