@@ -2,6 +2,10 @@
 .gradle/
 build/
 
+# Signing (keystore stays local + in GitHub Secrets, never in git)
+signing/
+keystore.properties
+
 # Android Studio / IntelliJ
 .idea/
 *.iml
