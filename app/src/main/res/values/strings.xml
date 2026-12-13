@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">InputSwitch</string>
+    <string name="tile_label">Keyboard</string>
+    <string name="unknown">Unknown</string>
+
+    <string name="mode_direct">Direct switching enabled — one tap, no dialogs.</string>
+    <string name="mode_fallback">Direct switching not authorized — the system picker dialog will be shown on each switch.</string>
+
+    <string name="sec_permissions">Permissions</string>
+    <string name="sec_imelist">Enabled keyboards</string>
+    <string name="sec_entries">Entry points</string>
+
+    <string name="perm_secure_title">Direct switching · %s</string>
+    <string name="perm_secure_desc">A one-time ADB grant enables true one-tap switching everywhere. Without it, every switch opens the system picker dialog (one extra step).</string>
+    <string name="perm_overlay_title">Display over other apps · %s</string>
+    <string name="perm_notif_title">Notifications · %s</string>
+    <string name="status_ok">granted</string>
+    <string name="status_no">not granted</string>
+    <string name="guide">Guide</string>
+    <string name="allow">Allow</string>
+
+    <string name="tap_to_switch">Tap a keyboard to switch to it</string>
+    <string name="current_tag">current</string>
+
+    <string name="sw_floating">Floating bubble</string>
+    <string name="sw_notification">Persistent notification</string>
+
+    <string name="footer_privacy">No network access · no ads · no tracking</string>
+
+    <string name="adb_guide_title">Grant direct switching via ADB</string>
+    <string name="adb_guide_text">1. Enable USB or wireless debugging on your phone.\n2. Connect from a computer with ADB and run:\n\n%1$s\n\n3. Reopen this app — the permission row will show \"granted\".</string>
+    <string name="copy">Copy command</string>
+    <string name="close">Close</string>
+
+    <string name="toast_switched">Switched to %1$s</string>
+    <string name="toast_pick_fallback">Pick a keyboard in the popup</string>
+    <string name="toast_copied">Command copied</string>
+
+    <string name="panel_picker_row">More keyboards…</string>
+
+    <string name="notif_channel_name">Input method switcher</string>
+    <string name="notif_current">Current: %1$s</string>
+    <string name="notif_action_picker">Other…</string>
+</resources>

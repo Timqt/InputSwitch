@@ -1,0 +1,21 @@
+package com.inputswitch.app
+
+import android.content.Context
+
+/** Tiny typed wrapper over the single SharedPreferences file. */
+object Prefs {
+    private fun sp(context: Context) = context.getSharedPreferences("state", Context.MODE_PRIVATE)
+
+    fun floatingEnabled(context: Context) = sp(context).getBoolean("floating", false)
+    fun setFloating(context: Context, value: Boolean) =
+        sp(context).edit().putBoolean("floating", value).apply()
+
+    fun notificationEnabled(context: Context) = sp(context).getBoolean("notification", false)
+    fun setNotification(context: Context, value: Boolean) =
+        sp(context).edit().putBoolean("notification", value).apply()
+
+    fun bubbleX(context: Context) = sp(context).getInt("bubble_x", 48)
+    fun bubbleY(context: Context) = sp(context).getInt("bubble_y", 240)
+    fun setBubblePos(context: Context, x: Int, y: Int) =
+        sp(context).edit().putInt("bubble_x", x).putInt("bubble_y", y).apply()
+}

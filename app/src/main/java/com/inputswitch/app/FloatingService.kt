@@ -1,0 +1,326 @@
+package com.inputswitch.app
+
+import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.IBinder
+import android.provider.Settings
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.WindowManager
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+
+/**
+ * One foreground service backing two entry points:
+ *  - the persistent switcher notification (buttons per keyboard + a picker action)
+ *  - the draggable floating bubble that expands into a keyboard panel
+ *
+ * Runs only while at least one of the two toggles is enabled.
+ */
+class FloatingService : Service() {
+
+    private lateinit var wm: WindowManager
+    private var bubble: View? = null
+    private var panel: View? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_DEFAULT)
+        )
+        // FGS contract: must show a notification first, we may remove it later
+        // when the user only wants the floating bubble.
+        startForeground(NOTIFICATION_ID, buildNotification(this))
+        if (Prefs.floatingEnabled(this)) showBubble()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_SET_FLOATING -> {
+                if (intent.getBooleanExtra(EXTRA_SHOW, false)) showBubble() else hideBubble()
+                if (!intent.getBooleanExtra(EXTRA_SHOW, false) && !Prefs.notificationEnabled(this)) stopSelf()
+            }
+            ACTION_SET_NOTIFICATION -> {
+                if (intent.getBooleanExtra(EXTRA_SHOW, false)) {
+                    startForeground(NOTIFICATION_ID, buildNotification(this))
+                } else {
+                    stopForeground(Service.STOP_FOREGROUND_REMOVE)
+                    if (!Prefs.floatingEnabled(this)) stopSelf()
+                }
+            }
+            ACTION_REFRESH -> {
+                if (Prefs.notificationEnabled(this)) startForeground(NOTIFICATION_ID, buildNotification(this))
+            }
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        hidePanel()
+        hideBubble()
+        super.onDestroy()
+    }
+
+    // ---- Floating bubble -------------------------------------------------
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun showBubble() {
+        if (bubble != null) return
+        if (!Settings.canDrawOverlays(this)) return
+
+        val view = ImageView(this).apply {
+            setImageResource(R.drawable.ic_bubble)
+            setBackgroundResource(R.drawable.bg_bubble)
+            val pad = (12 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = Prefs.bubbleX(this@FloatingService)
+            y = Prefs.bubbleY(this@FloatingService)
+        }
+
+        val slop = ViewConfiguration.get(this).scaledTouchSlop
+        var downX = 0f; var downY = 0f
+        var startPx = 0; var startPy = 0
+        var moved = false
+
+        view.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX; downY = event.rawY
+                    startPx = params.x; startPy = params.y
+                    moved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downX; val dy = event.rawY - downY
+                    if (moved || dx * dx + dy * dy > slop * slop) {
+                        moved = true
+                        params.x = startPx + dx.toInt()
+                        params.y = startPy + dy.toInt()
+                        wm.updateViewLayout(v, params)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (moved) {
+                        Prefs.setBubblePos(this@FloatingService, params.x, params.y)
+                    } else {
+                        togglePanel()
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+
+        wm.addView(view, params)
+        bubble = view
+    }
+
+    private fun hideBubble() {
+        bubble?.let { try { wm.removeView(it) } catch (_: Exception) {} }
+        bubble = null
+    }
+
+    // ---- Expanding panel --------------------------------------------------
+
+    private fun togglePanel() {
+        if (panel != null) hidePanel() else showPanel()
+    }
+
+    private fun showPanel() {
+        hidePanel()
+        if (!Settings.canDrawOverlays(this)) return
+
+        val density = resources.displayMetrics.density
+        val context = this
+        val box = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_panel)
+            val pad = (6 * density).toInt()
+            setPadding(pad, pad, pad, pad)
+        }
+
+        val imes = ImeSwitcher.enabledImes(context)
+        for (ime in imes) {
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                val pad = (12 * density).toInt()
+                setPadding(pad, pad, pad, pad)
+                setBackgroundResource(R.drawable.bg_panel_row)
+                addView(ImageView(context).apply {
+                    ime.icon?.let { setImageDrawable(it) }
+                    layoutParams = LinearLayout.LayoutParams((22 * density).toInt(), (22 * density).toInt())
+                })
+                addView(TextView(context).apply {
+                    text = ime.label
+                    setTextColor(0xFFFFFFFF.toInt())
+                    textSize = 15f
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { marginStart = (10 * density).toInt() }
+                })
+                if (ime.isCurrent) {
+                    addView(TextView(context).apply {
+                        text = "✓"
+                        setTextColor(0xFF4ADE80.toInt())
+                        textSize = 15f
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply { marginStart = (8 * density).toInt() }
+                    })
+                }
+                setOnClickListener {
+                    val direct = ImeSwitcher.switchTo(context, ime.id)
+                    Toast.makeText(
+                        context,
+                        if (direct) context.getString(R.string.toast_switched, ime.label)
+                        else context.getString(R.string.toast_pick_fallback),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    refreshNotification()
+                    hidePanel()
+                }
+            }
+            box.addView(row)
+        }
+
+        if (!ImeSwitcher.canDirectSwitch(context)) {
+            box.addView(TextView(context).apply {
+                text = getString(R.string.panel_picker_row)
+                setTextColor(0xFF9CA3AF.toInt())
+                textSize = 14f
+                val pad = (12 * density).toInt()
+                setPadding(pad, pad, pad, pad)
+                setOnClickListener {
+                    ImeSwitcher.showPicker(context)
+                    hidePanel()
+                }
+            })
+        }
+
+        val content: View =
+            if (imes.size > 5) {
+                ScrollView(context).apply { addView(box) }
+            } else {
+                box
+            }
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.CENTER
+            width = maxOf((220 * density).toInt(), content.measuredWidth)
+        }
+
+        content.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) {
+                hidePanel()
+                true
+            } else false
+        }
+
+        try {
+            wm.addView(content, params)
+            panel = content
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun hidePanel() {
+        panel?.let { try { wm.removeView(it) } catch (_: Exception) {} }
+        panel = null
+    }
+
+    private fun refreshNotification() {
+        if (Prefs.notificationEnabled(this)) {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.notify(NOTIFICATION_ID, buildNotification(this))
+        }
+    }
+
+    // ---- Notification ------------------------------------------------------
+
+    companion object {
+        const val NOTIFICATION_ID = 1001
+        const val CHANNEL_ID = "switcher"
+        const val ACTION_SET_FLOATING = "com.inputswitch.app.action.SET_FLOATING"
+        const val ACTION_SET_NOTIFICATION = "com.inputswitch.app.action.SET_NOTIFICATION"
+        const val ACTION_REFRESH = "com.inputswitch.app.action.REFRESH"
+        const val EXTRA_SHOW = "show"
+
+        fun buildNotification(context: Context): Notification {
+            val switchIntent = { id: String, code: Int ->
+                PendingIntent.getBroadcast(
+                    context, code,
+                    Intent(context, SwitchReceiver::class.java)
+                        .setAction(SwitchReceiver.ACTION_SWITCH)
+                        .putExtra(SwitchReceiver.EXTRA_IME_ID, id),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            }
+            val pickerIntent = PendingIntent.getBroadcast(
+                context, 99,
+                Intent(context, SwitchReceiver::class.java).setAction(SwitchReceiver.ACTION_PICKER),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val openApp = PendingIntent.getActivity(
+                context, 0,
+                Intent(context, MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val builder = Notification.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_tile)
+                .setContentTitle(context.getString(R.string.app_name))
+                .setContentText(context.getString(R.string.notif_current, ImeSwitcher.currentImeLabel(context)))
+                .setContentIntent(openApp)
+                .setOngoing(true)
+                .setShowWhen(false)
+                .setCategory(Notification.CATEGORY_SYSTEM)
+
+            ImeSwitcher.enabledImes(context).take(3).forEachIndexed { index, ime ->
+                builder.addAction(0, ime.label, switchIntent(ime.id, index))
+            }
+            builder.addAction(0, context.getString(R.string.notif_action_picker), pickerIntent)
+            return builder.build()
+        }
+
+        fun start(context: Context) {
+            context.startForegroundService(Intent(context, FloatingService::class.java))
+        }
+    }
+}

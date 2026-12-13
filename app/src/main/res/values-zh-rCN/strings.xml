@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_label">键盘</string>
+    <string name="unknown">未知</string>
+
+    <string name="mode_direct">直切已启用 —— 点一下即可切换，无任何弹窗。</string>
+    <string name="mode_fallback">直切未授权 —— 每次切换会弹出系统输入法选择框（多一步确认）。</string>
+
+    <string name="sec_permissions">权限</string>
+    <string name="sec_imelist">已启用的输入法</string>
+    <string name="sec_entries">切换入口</string>
+
+    <string name="perm_secure_title">一键直切 · %s</string>
+    <string name="perm_secure_desc">通过 ADB 授权一次后，所有入口都能真正一键切换。未授权时，每次切换会弹出系统选择框（多一步）。</string>
+    <string name="perm_overlay_title">悬浮窗权限 · %s</string>
+    <string name="perm_notif_title">通知权限 · %s</string>
+    <string name="status_ok">已授权</string>
+    <string name="status_no">未授权</string>
+    <string name="guide">引导</string>
+    <string name="allow">去授权</string>
+
+    <string name="tap_to_switch">点击任意输入法即可切换</string>
+    <string name="current_tag">当前</string>
+
+    <string name="sw_floating">悬浮球</string>
+    <string name="sw_notification">常驻通知</string>
+
+    <string name="footer_privacy">不联网 · 无广告 · 无跟踪</string>
+
+    <string name="adb_guide_title">通过 ADB 授权一键直切</string>
+    <string name="adb_guide_text">1. 在手机上开启 USB 调试或无线调试。\n2. 电脑连接手机后执行：\n\n%1$s\n\n3. 重新打开本应用，上方权限会显示「已授权」。</string>
+    <string name="copy">复制命令</string>
+    <string name="close">关闭</string>
+
+    <string name="toast_switched">已切换到 %1$s</string>
+    <string name="toast_pick_fallback">请在弹出的列表中选择输入法</string>
+    <string name="toast_copied">命令已复制</string>
+
+    <string name="panel_picker_row">更多输入法…</string>
+
+    <string name="notif_channel_name">输入法切换</string>
+    <string name="notif_current">当前：%1$s</string>
+    <string name="notif_action_picker">其他…</string>
+</resources>
