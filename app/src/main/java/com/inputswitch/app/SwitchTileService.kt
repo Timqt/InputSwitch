@@ -3,6 +3,7 @@ package com.inputswitch.app
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
+import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
 /**
@@ -46,6 +47,8 @@ class SwitchTileService : TileService() {
     private fun updateTile() {
         val tile = qsTile ?: return
         tile.label = ImeSwitcher.currentImeLabel(applicationContext)
+        // A never-updated tile stays STATE_UNAVAILABLE and won't receive clicks.
+        tile.state = Tile.STATE_INACTIVE
         tile.updateTile()
     }
 }

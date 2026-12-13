@@ -33,6 +33,9 @@ class MainActivity : Activity() {
     /** Guards against onCheckedChanged firing while we sync UI state in onResume. */
     private var syncing = false
 
+    /** Set when launched with EXTRA_SHOW_PICKER; consumed once the window has focus. */
+    private var pendingPicker = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -91,12 +94,39 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // Self-heal: a force-stop or app update kills the foreground service
+        // even though the toggles are still enabled; revive it on next open.
+        if (Prefs.floatingEnabled(this) || Prefs.notificationEnabled(this)) {
+            FloatingService.start(this)
+        }
         refresh()
-        // Launched from the QS tile without the direct-switch permission:
-        // open the system picker right away.
-        if (intent?.getBooleanExtra(EXTRA_SHOW_PICKER, false) == true && !ImeSwitcher.canDirectSwitch(this)) {
-            ImeSwitcher.showPicker(this)
+        // Fresh instance launched from a background entry point (QS tile,
+        // notification): open the system picker once this window has focus.
+        if (intent?.getBooleanExtra(EXTRA_SHOW_PICKER, false) == true) {
             intent.removeExtra(EXTRA_SHOW_PICKER)
+            pendingPicker = true
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_SHOW_PICKER, false)) {
+            intent.removeExtra(EXTRA_SHOW_PICKER)
+            pendingPicker = true
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            // Regaining focus can mean a long time has passed (shade over the app
+            // does not pause us); re-sync the permission statuses and IME list.
+            refresh()
+            if (pendingPicker) {
+                pendingPicker = false
+                ImeSwitcher.showPicker(this)
+            }
         }
     }
 

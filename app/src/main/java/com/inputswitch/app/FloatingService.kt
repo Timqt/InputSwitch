@@ -198,10 +198,10 @@ class FloatingService : Service() {
                     })
                 }
                 setOnClickListener {
-                    val direct = ImeSwitcher.switchTo(context, ime.id)
+                    ImeSwitcher.switchOrOpenPicker(context, ime.id)
                     Toast.makeText(
                         context,
-                        if (direct) context.getString(R.string.toast_switched, ime.label)
+                        if (ImeSwitcher.canDirectSwitch(context)) context.getString(R.string.toast_switched, ime.label)
                         else context.getString(R.string.toast_pick_fallback),
                         Toast.LENGTH_SHORT
                     ).show()
@@ -220,7 +220,12 @@ class FloatingService : Service() {
                 val pad = (12 * density).toInt()
                 setPadding(pad, pad, pad, pad)
                 setOnClickListener {
-                    ImeSwitcher.showPicker(context)
+                    // Picker can't open from an overlay window; use the app front door.
+                    context.startActivity(
+                        android.content.Intent(context, MainActivity::class.java)
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            .putExtra(MainActivity.EXTRA_SHOW_PICKER, true)
+                    )
                     hidePanel()
                 }
             })

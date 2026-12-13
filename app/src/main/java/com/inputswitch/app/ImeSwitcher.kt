@@ -22,6 +22,7 @@ object ImeSwitcher {
 
     private const val PREFS = "state"
     private const val KEY_LAST_IME = "last_ime"
+    private const val TAG = "InputSwitch"
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -32,6 +33,11 @@ object ImeSwitcher {
     fun enabledImes(context: Context): List<ImeInfo> {
         val pm = context.packageManager
         val current = currentImeId(context)
+        // Note: Settings.Secure.ENABLED_INPUT_METHODS cannot be read directly
+        // (blocked for targetSdk 34+), and some Android 15 ROMs return an
+        // incomplete enabled list to third-party callers — verified against
+        // `ime list -s` on MuMu. The public enabled-list API is what other
+        // switcher apps use; on stock Android it returns the full list.
         return imm(context).enabledInputMethodList
             .map { info: InputMethodInfo ->
                 ImeInfo(info.id, info.loadLabel(pm).toString(), info.loadIcon(pm), info.id == current)
@@ -65,8 +71,12 @@ object ImeSwitcher {
             prefs(context).edit().putString(KEY_LAST_IME, current).apply()
         }
         if (canDirectSwitch(context)) {
-            Settings.Secure.putString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD, imeId)
-            return true
+            try {
+                Settings.Secure.putString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD, imeId)
+                return true
+            } catch (e: Exception) {
+                android.util.Log.e(TAG, "Direct switch failed for $imeId", e)
+            }
         }
         showPicker(context)
         return false
@@ -95,5 +105,24 @@ object ImeSwitcher {
         true
     } catch (_: Exception) {
         false
+    }
+
+    /**
+     * Switch from a background entry point (notification button, QS tile,
+     * floating panel). Direct switching works anywhere; the system picker,
+     * however, is only shown to the focused window (Android 12+), so without
+     * the direct-switch permission we bring the app to the front instead and
+     * let [MainActivity] open the picker once it has focus.
+     */
+    fun switchOrOpenPicker(context: Context, imeId: String) {
+        if (canDirectSwitch(context)) {
+            switchTo(context, imeId)
+            return
+        }
+        context.startActivity(
+            android.content.Intent(context, MainActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(MainActivity.EXTRA_SHOW_PICKER, true)
+        )
     }
 }
