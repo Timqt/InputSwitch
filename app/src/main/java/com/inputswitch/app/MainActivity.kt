@@ -131,7 +131,17 @@ class MainActivity : Activity() {
         if (intent?.getBooleanExtra(EXTRA_SHOW_PICKER, false) == true) {
             intent.removeExtra(EXTRA_SHOW_PICKER)
             pendingPicker = true
+            consumePendingPicker()
         }
+    }
+
+    /** Opens the system picker when both pending and focused; otherwise waits. */
+    private fun consumePendingPicker() {
+        if (!pendingPicker || !hasWindowFocus()) return
+        pendingPicker = false
+        // Give the window a moment to register as the IME client after focus;
+        // asking too early makes IMMS silently drop the picker request.
+        window.decorView.postDelayed({ ImeSwitcher.showPicker(this) }, 300)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -140,6 +150,7 @@ class MainActivity : Activity() {
         if (intent.getBooleanExtra(EXTRA_SHOW_PICKER, false)) {
             intent.removeExtra(EXTRA_SHOW_PICKER)
             pendingPicker = true
+            consumePendingPicker()
         }
     }
 
@@ -149,10 +160,7 @@ class MainActivity : Activity() {
             // Regaining focus can mean a long time has passed (shade over the app
             // does not pause us); re-sync the permission statuses and IME list.
             refresh()
-            if (pendingPicker) {
-                pendingPicker = false
-                ImeSwitcher.showPicker(this)
-            }
+            consumePendingPicker()
         }
     }
 

@@ -103,7 +103,8 @@ object ImeSwitcher {
     fun showPicker(context: Context): Boolean = try {
         imm(context).showInputMethodPicker()
         true
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        android.util.Log.w("InputSwitch", "showPicker failed", e)
         false
     }
 
