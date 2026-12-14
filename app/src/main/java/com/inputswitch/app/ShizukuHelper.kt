@@ -19,10 +19,11 @@ import rikka.shizuku.Shizuku
 object ShizukuHelper {
 
     const val REQUEST_CODE = 1001
+    private const val TAG = "InputSwitch"
     private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
     private const val SHIZUKU_RELEASES_URL = "https://github.com/RikkaApps/Shizuku/releases"
     private const val DIRECT_SWITCH_PERMISSION = "android.permission.WRITE_SECURE_SETTINGS"
-    private const val USER_SERVICE_VERSION = 1
+    private const val USER_SERVICE_VERSION = 2
 
     /** Shizuku manager app installed? */
     fun installed(context: Context): Boolean = try {
@@ -49,7 +50,9 @@ object ShizukuHelper {
     fun requestPermission(activity: Activity) {
         try {
             Shizuku.requestPermission(REQUEST_CODE)
-        } catch (_: Throwable) {
+            android.util.Log.i(TAG, "requestPermission sent")
+        } catch (t: Throwable) {
+            android.util.Log.w(TAG, "requestPermission failed", t)
         }
     }
 
@@ -58,6 +61,7 @@ object ShizukuHelper {
      * then reports the result. Callback arrives on a binder thread.
      */
     fun grantSelf(context: Context, callback: (Boolean) -> Unit) {
+        android.util.Log.i(TAG, "grantSelf: start (running=${running()}, permitted=${permitted()})")
         val args = Shizuku.UserServiceArgs(ComponentName(context, ShizukuGrantService::class.java))
             .processNameSuffix("grant")
             .version(USER_SERVICE_VERSION)
@@ -72,6 +76,7 @@ object ShizukuHelper {
                 } finally {
                     try { Shizuku.unbindUserService(args, this, true) } catch (_: Throwable) {}
                 }
+                android.util.Log.i(TAG, "grantSelf: done ok=$ok")
                 callback(ok)
             }
 
@@ -82,6 +87,40 @@ object ShizukuHelper {
             Shizuku.bindUserService(args, connection)
         } catch (_: Throwable) {
             callback(false)
+        }
+    }
+
+    /**
+     * Reads the enabled-IME list from the settings table via the Shizuku
+     * UserService (shell identity — immune to IMMS caller filtering).
+     * Callback arrives on a binder thread; null when unavailable.
+     */
+    fun readEnabledImeList(context: Context, callback: (String?) -> Unit) {
+        val args = Shizuku.UserServiceArgs(ComponentName(context, ShizukuGrantService::class.java))
+            .processNameSuffix("grant")
+            .version(USER_SERVICE_VERSION)
+
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+                var result: String? = null
+                try {
+                    val service = IShizukuGrantService.Stub.asInterface(binder)
+                    result = service.readEnabledInputMethods()
+                } catch (_: Throwable) {
+                } finally {
+                    try { Shizuku.unbindUserService(args, this, true) } catch (_: Throwable) {}
+                }
+                android.util.Log.i(TAG, "readEnabledImeList: got=${result?.take(120)}")
+                callback(result)
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {}
+        }
+
+        try {
+            Shizuku.bindUserService(args, connection)
+        } catch (_: Throwable) {
+            callback(null)
         }
     }
 

@@ -12,9 +12,14 @@
     <!-- Restore floating bubble / notification after reboot -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- Package visibility (Android 11+): detect the Shizuku manager app -->
+    <!-- Package visibility (Android 11+): detect the Shizuku manager app and
+         enumerate every installed input method service (without the intent
+         query, third-party IMEs are invisible and the lists come up short) -->
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
+        <intent>
+            <action android:name="android.view.InputMethod" />
+        </intent>
     </queries>
 
     <application

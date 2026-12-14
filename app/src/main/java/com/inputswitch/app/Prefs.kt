@@ -18,4 +18,14 @@ object Prefs {
     fun bubbleY(context: Context) = sp(context).getInt("bubble_y", 240)
     fun setBubblePos(context: Context, x: Int, y: Int) =
         sp(context).edit().putInt("bubble_x", x).putInt("bubble_y", y).apply()
+
+    /**
+     * Enabled-IME ids read via Shizuku (ground truth on quirky ROMs).
+     * Empty string = never read; consumed by ImeSwitcher.enabledImes().
+     */
+    fun authoritativeImeIds(context: Context) =
+        sp(context).getString("authoritative_ime_ids", "")?.split(":")?.filter { it.isNotBlank() }?.toSet().orEmpty()
+
+    fun setAuthoritativeImeIds(context: Context, ids: Set<String>) =
+        sp(context).edit().putString("authoritative_ime_ids", ids.joinToString(":")).apply()
 }

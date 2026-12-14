@@ -3,6 +3,7 @@ package com.inputswitch.app
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.provider.Settings
 import android.view.inputmethod.InputMethodInfo
 import android.view.inputmethod.InputMethodManager
@@ -33,16 +34,93 @@ object ImeSwitcher {
     fun enabledImes(context: Context): List<ImeInfo> {
         val pm = context.packageManager
         val current = currentImeId(context)
+        val imm = imm(context)
         // Note: Settings.Secure.ENABLED_INPUT_METHODS cannot be read directly
-        // (blocked for targetSdk 34+), and some Android 15 ROMs return an
-        // incomplete enabled list to third-party callers — verified against
-        // `ime list -s` on MuMu. The public enabled-list API is what other
-        // switcher apps use; on stock Android it returns the full list.
-        return imm(context).enabledInputMethodList
-            .map { info: InputMethodInfo ->
-                ImeInfo(info.id, info.loadLabel(pm).toString(), info.loadIcon(pm), info.id == current)
+        // (blocked for targetSdk 34+). getEnabledInputMethodList() alone is also
+        // unreliable: some ROMs (MuMu Android 15) filter it down to almost
+        // nothing for third-party callers — even the subtype cross-check below
+        // returns empty there. Ground truth comes from Shizuku when available
+        // (see refreshAuthoritativeList): cached ids are merged in here.
+        val enabled = LinkedHashMap<String, InputMethodInfo>()
+        for (info in imm.enabledInputMethodList) enabled[info.id] = info
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            for (info in imm.inputMethodList) {
+                if (info.id in enabled) continue
+                try {
+                    if (imm.getEnabledInputMethodSubtypeList(info, true).isNotEmpty()) {
+                        enabled[info.id] = info
+                    }
+                } catch (_: Exception) {
+                }
             }
+        }
+
+        val result = LinkedHashMap<String, ImeInfo>()
+        for ((_, info) in enabled) {
+            result[info.id] = ImeInfo(info.id, info.loadLabel(pm).toString(), info.loadIcon(pm), info.id == current)
+        }
+        for (id in Prefs.authoritativeImeIds(context)) {
+            if (id in result) continue
+            resolveInstalled(context, pm, id)?.let { result[id] = it.copy(id = id, isCurrent = id == current) }
+        }
+        return result.values
             .sortedWith(compareByDescending<ImeInfo> { it.isCurrent }.thenBy { it.label.lowercase() })
+    }
+
+    /** Finds an installed IME by id via the full method list, then a PM query. */
+    private fun resolveInstalled(context: Context, pm: android.content.pm.PackageManager, id: String): ImeInfo? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                val info = imm(context).inputMethodList.firstOrNull { it.id == id }
+                if (info != null) {
+                    android.util.Log.i("InputSwitch", "resolveInstalled: $id via inputMethodList")
+                    return ImeInfo(id, info.loadLabel(pm).toString(), info.loadIcon(pm), false)
+                }
+            } catch (_: Exception) {
+            }
+        }
+        val services = try {
+            pm.queryIntentServices(
+                android.content.Intent("android.view.InputMethod"),
+                android.content.pm.PackageManager.GET_META_DATA
+            )
+        } catch (_: Exception) {
+            return null
+        }
+        android.util.Log.i("InputSwitch", "resolveInstalled: pm query size=${services.size}")
+        for (ri in services) {
+            val si = ri.serviceInfo ?: continue
+            val cn = android.content.ComponentName(si.packageName, si.name)
+            if (cn.flattenToShortString() == id || cn.flattenToString() == id) {
+                android.util.Log.i("InputSwitch", "resolveInstalled: $id via pm query")
+                return ImeInfo(id, ri.loadLabel(pm).toString(), ri.loadIcon(pm), false)
+            }
+        }
+        return null
+    }
+
+    /**
+     * Refreshes the cached authoritative enabled-IME list via Shizuku
+     * (no-op when Shizuku isn't running/permitted). Call before rendering;
+     * [done] runs on a binder thread.
+     */
+    fun refreshAuthoritativeList(context: Context, done: () -> Unit) {
+        android.util.Log.i(
+            "InputSwitch",
+            "refreshAuthoritativeList: running=${ShizukuHelper.running()} permitted=${ShizukuHelper.permitted()}"
+        )
+        if (!ShizukuHelper.running() || !ShizukuHelper.permitted()) {
+            done()
+            return
+        }
+        ShizukuHelper.readEnabledImeList(context) { raw ->
+            android.util.Log.i("InputSwitch", "refreshAuthoritativeList: raw=$raw")
+            if (raw != null) {
+                val ids = raw.split(":").filter { it.isNotBlank() }.toSet()
+                if (ids.isNotEmpty()) Prefs.setAuthoritativeImeIds(context, ids)
+            }
+            done()
+        }
     }
 
     fun currentImeId(context: Context): String? =

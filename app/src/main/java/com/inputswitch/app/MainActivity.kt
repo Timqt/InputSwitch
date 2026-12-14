@@ -64,8 +64,9 @@ class MainActivity : Activity() {
         btnSecure.setOnClickListener { showAdbGuide() }
 
         btnShizuku.setOnClickListener {
+            // No direct-switch branch here: the row is only visible while
+            // Shizuku still has something to do (authorize or grant).
             when {
-                ImeSwitcher.canDirectSwitch(this) -> refresh()
                 !ShizukuHelper.installed(this) -> ShizukuHelper.openDownloadPage(this)
                 !ShizukuHelper.running() -> showShizukuStartGuide()
                 !ShizukuHelper.permitted() -> ShizukuHelper.requestPermission(this)
@@ -132,6 +133,9 @@ class MainActivity : Activity() {
             FloatingService.start(this)
         }
         refresh()
+        // Ground-truth IME list via Shizuku when available (some ROMs filter
+        // the standard list); re-render once it lands.
+        ImeSwitcher.refreshAuthoritativeList(this) { runOnUiThread { refresh() } }
         // Fresh instance launched from a background entry point (QS tile,
         // notification): open the system picker once this window has focus.
         if (intent?.getBooleanExtra(EXTRA_SHOW_PICKER, false) == true) {
@@ -201,12 +205,17 @@ class MainActivity : Activity() {
         setPill(pillDirect, direct)
         btnSecure.visibility = if (direct) Button.GONE else Button.VISIBLE
 
+        // Show the Shizuku row while it can still be authorized: without the
+        // direct-switch permission it's the second auth path; with it, it's the
+        // ground-truth IME list source on ROMs that filter the standard list.
+        val shizukuUsable = ShizukuHelper.installed(this) && ShizukuHelper.running()
+        val shizukuVisible = if (direct) shizukuUsable && !ShizukuHelper.permitted() else true
         findViewById<LinearLayout>(R.id.row_shizuku).visibility =
-            if (direct) LinearLayout.GONE else LinearLayout.VISIBLE
+            if (shizukuVisible) LinearLayout.VISIBLE else LinearLayout.GONE
         findViewById<android.view.View>(R.id.divider_shizuku).visibility =
-            if (direct) android.view.View.GONE else android.view.View.VISIBLE
-        if (!direct) {
-            val shizukuReady = ShizukuHelper.installed(this) && ShizukuHelper.running() && ShizukuHelper.permitted()
+            if (shizukuVisible) android.view.View.VISIBLE else android.view.View.GONE
+        if (shizukuVisible) {
+            val shizukuReady = shizukuUsable && ShizukuHelper.permitted()
             setPillText(
                 pillShizuku,
                 when {
