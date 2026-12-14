@@ -172,26 +172,29 @@ class FloatingService : Service() {
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                val pad = (12 * density).toInt()
+                val pad = (10 * density).toInt()
                 setPadding(pad, pad, pad, pad)
                 setBackgroundResource(R.drawable.bg_panel_row)
                 addView(ImageView(context).apply {
                     ime.icon?.let { setImageDrawable(it) }
-                    layoutParams = LinearLayout.LayoutParams((22 * density).toInt(), (22 * density).toInt())
+                    setBackgroundResource(R.drawable.bg_icon_tile)
+                    setPadding((6 * density).toInt(), (6 * density).toInt(), (6 * density).toInt(), (6 * density).toInt())
+                    layoutParams = LinearLayout.LayoutParams((30 * density).toInt(), (30 * density).toInt())
                 })
                 addView(TextView(context).apply {
                     text = ime.label
-                    setTextColor(0xFFFFFFFF.toInt())
+                    setTextColor(context.getColor(R.color.text_main))
                     textSize = 15f
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { marginStart = (10 * density).toInt() }
+                    ).apply { marginStart = (12 * density).toInt() }
                 })
                 if (ime.isCurrent) {
                     addView(TextView(context).apply {
                         text = "✓"
-                        setTextColor(0xFF4ADE80.toInt())
+                        setTextColor(context.getColor(R.color.brand))
                         textSize = 15f
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
                         layoutParams = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
                         ).apply { marginStart = (8 * density).toInt() }
@@ -215,7 +218,7 @@ class FloatingService : Service() {
         if (!ImeSwitcher.canDirectSwitch(context)) {
             box.addView(TextView(context).apply {
                 text = getString(R.string.panel_picker_row)
-                setTextColor(0xFF9CA3AF.toInt())
+                setTextColor(context.getColor(R.color.text_sub))
                 textSize = 14f
                 val pad = (12 * density).toInt()
                 setPadding(pad, pad, pad, pad)

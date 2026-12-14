@@ -4,16 +4,18 @@
     <string name="tile_label">Keyboard</string>
     <string name="unknown">Unknown</string>
 
-    <string name="mode_direct">Direct switching enabled — one tap, no dialogs.</string>
-    <string name="mode_fallback">Direct switching not authorized — the system picker dialog will be shown on each switch.</string>
+    <string name="mode_direct">Direct switching is on — one tap, no dialogs.</string>
+    <string name="mode_fallback">Direct switching is off — every switch opens the system picker.</string>
+    <string name="mode_on">Direct switch on</string>
+    <string name="mode_off">Direct switch off</string>
 
     <string name="sec_permissions">Permissions</string>
     <string name="sec_imelist">Enabled keyboards</string>
     <string name="sec_entries">Entry points</string>
 
-    <string name="perm_secure_title">Direct switching · %s</string>
+    <string name="perm_secure_title">Direct switching</string>
     <string name="perm_secure_desc">A one-time ADB grant enables true one-tap switching everywhere. Without it, every switch opens the system picker dialog (one extra step).</string>
-    <string name="perm_shizuku_title">Shizuku authorization · %s</string>
+    <string name="perm_shizuku_title">Shizuku authorization</string>
     <string name="perm_shizuku_desc">No PC needed: install and start Shizuku (via wireless debugging or root), then tap Authorize to enable direct switching.</string>
     <string name="shizuku_not_installed">not installed</string>
     <string name="shizuku_not_running">not running</string>
@@ -27,8 +29,8 @@
     <string name="shizuku_start_text">Shizuku is installed but not running.\n\n1. Open the Shizuku app.\n2. On Android 11+, tap \"Start via Wireless Debugging\" and follow its pairing steps (a computer is not needed).\n3. When Shizuku shows Running, come back and tap Authorize.</string>
     <string name="toast_shizuku_granted">Direct switching granted via Shizuku</string>
     <string name="toast_shizuku_failed">Grant failed — is Shizuku running?</string>
-    <string name="perm_overlay_title">Display over other apps · %s</string>
-    <string name="perm_notif_title">Notifications · %s</string>
+    <string name="perm_overlay_title">Display over other apps</string>
+    <string name="perm_notif_title">Notifications</string>
     <string name="status_ok">granted</string>
     <string name="status_no">not granted</string>
     <string name="guide">Guide</string>
@@ -38,7 +40,9 @@
     <string name="current_tag">current</string>
 
     <string name="sw_floating">Floating bubble</string>
+    <string name="sw_floating_desc">Draggable bubble over any app, tap to switch</string>
     <string name="sw_notification">Persistent notification</string>
+    <string name="sw_notification_desc">Switch buttons in the notification shade</string>
 
     <string name="footer_privacy">No network access · no ads · no tracking</string>
 

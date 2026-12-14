@@ -9,10 +9,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.graphics.Typeface
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -21,14 +23,15 @@ import rikka.shizuku.Shizuku
 
 class MainActivity : Activity() {
 
+    private lateinit var pillMode: TextView
     private lateinit var textMode: TextView
-    private lateinit var textSecure: TextView
+    private lateinit var pillDirect: TextView
     private lateinit var btnSecure: Button
-    private lateinit var textShizuku: TextView
+    private lateinit var pillShizuku: TextView
     private lateinit var btnShizuku: Button
-    private lateinit var textOverlay: TextView
+    private lateinit var pillOverlay: TextView
     private lateinit var btnOverlay: Button
-    private lateinit var textNotif: TextView
+    private lateinit var pillNotif: TextView
     private lateinit var btnNotif: Button
     private lateinit var imeContainer: LinearLayout
     private lateinit var swFloating: android.widget.Switch
@@ -44,14 +47,15 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        pillMode = findViewById(R.id.pill_mode)
         textMode = findViewById(R.id.text_mode)
-        textSecure = findViewById(R.id.text_secure)
+        pillDirect = findViewById(R.id.pill_direct)
         btnSecure = findViewById(R.id.btn_secure)
-        textShizuku = findViewById(R.id.text_shizuku)
+        pillShizuku = findViewById(R.id.pill_shizuku)
         btnShizuku = findViewById(R.id.btn_shizuku)
-        textOverlay = findViewById(R.id.text_overlay)
+        pillOverlay = findViewById(R.id.pill_overlay)
         btnOverlay = findViewById(R.id.btn_overlay)
-        textNotif = findViewById(R.id.text_notif)
+        pillNotif = findViewById(R.id.pill_notif)
         btnNotif = findViewById(R.id.btn_notif)
         imeContainer = findViewById(R.id.ime_container)
         swFloating = findViewById(R.id.sw_floating)
@@ -68,6 +72,7 @@ class MainActivity : Activity() {
                 else -> tryGrantViaShizuku()
             }
         }
+
         // Shizuku binder may appear/authorize while we're open; keep in sync.
         Shizuku.addBinderReceivedListenerSticky { runOnUiThread { refresh() } }
         Shizuku.addRequestPermissionResultListener { requestCode, grantResult ->
@@ -78,6 +83,7 @@ class MainActivity : Activity() {
                 }
             }
         }
+
         btnOverlay.setOnClickListener {
             startActivity(
                 Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
@@ -172,30 +178,44 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun setPill(pill: TextView, ok: Boolean) {
+        pill.setText(if (ok) R.string.status_ok else R.string.status_no)
+        pill.setBackgroundResource(if (ok) R.drawable.bg_pill_ok else R.drawable.bg_pill_warn)
+        pill.setTextColor(getColor(if (ok) R.color.pill_ok_text else R.color.pill_warn_text))
+    }
+
+    private fun setPillText(pill: TextView, text: String, ok: Boolean) {
+        pill.text = text
+        pill.setBackgroundResource(if (ok) R.drawable.bg_pill_ok else R.drawable.bg_pill_warn)
+        pill.setTextColor(getColor(if (ok) R.color.pill_ok_text else R.color.pill_warn_text))
+    }
+
     private fun refresh() {
         syncing = true
 
-        textMode.text =
-            if (ImeSwitcher.canDirectSwitch(this)) getString(R.string.mode_direct)
-            else getString(R.string.mode_fallback)
+        val direct = ImeSwitcher.canDirectSwitch(this)
 
-        textSecure.text = getString(
-            R.string.perm_secure_title,
-            if (ImeSwitcher.canDirectSwitch(this)) getString(R.string.status_ok) else getString(R.string.status_no)
-        )
-        btnSecure.visibility = if (ImeSwitcher.canDirectSwitch(this)) Button.GONE else Button.VISIBLE
+        textMode.text = getString(if (direct) R.string.mode_direct else R.string.mode_fallback)
+        pillMode.setText(if (direct) R.string.mode_on else R.string.mode_off)
+
+        setPill(pillDirect, direct)
+        btnSecure.visibility = if (direct) Button.GONE else Button.VISIBLE
 
         findViewById<LinearLayout>(R.id.row_shizuku).visibility =
-            if (ImeSwitcher.canDirectSwitch(this)) LinearLayout.GONE else LinearLayout.VISIBLE
-        if (!ImeSwitcher.canDirectSwitch(this)) {
-            textShizuku.text = getString(
-                R.string.perm_shizuku_title,
+            if (direct) LinearLayout.GONE else LinearLayout.VISIBLE
+        findViewById<android.view.View>(R.id.divider_shizuku).visibility =
+            if (direct) android.view.View.GONE else android.view.View.VISIBLE
+        if (!direct) {
+            val shizukuReady = ShizukuHelper.installed(this) && ShizukuHelper.running() && ShizukuHelper.permitted()
+            setPillText(
+                pillShizuku,
                 when {
                     !ShizukuHelper.installed(this) -> getString(R.string.shizuku_not_installed)
                     !ShizukuHelper.running() -> getString(R.string.shizuku_not_running)
                     !ShizukuHelper.permitted() -> getString(R.string.shizuku_not_granted)
                     else -> getString(R.string.shizuku_ready)
-                }
+                },
+                shizukuReady
             )
             btnShizuku.setText(
                 when {
@@ -207,20 +227,15 @@ class MainActivity : Activity() {
             )
         }
 
-        textOverlay.text = getString(
-            R.string.perm_overlay_title,
-            if (Settings.canDrawOverlays(this)) getString(R.string.status_ok) else getString(R.string.status_no)
-        )
-        btnOverlay.visibility = if (Settings.canDrawOverlays(this)) Button.GONE else Button.VISIBLE
+        val overlayOk = Settings.canDrawOverlays(this)
+        setPill(pillOverlay, overlayOk)
+        btnOverlay.visibility = if (overlayOk) Button.GONE else Button.VISIBLE
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             findViewById<LinearLayout>(R.id.row_notif_perm).visibility = LinearLayout.VISIBLE
-            textNotif.text = getString(
-                R.string.perm_notif_title,
-                if (notificationPermissionGranted()) getString(R.string.status_ok) else getString(R.string.status_no)
-            )
-            btnNotif.visibility =
-                if (notificationPermissionGranted()) Button.GONE else Button.VISIBLE
+            val notifOk = notificationPermissionGranted()
+            setPill(pillNotif, notifOk)
+            btnNotif.visibility = if (notifOk) Button.GONE else Button.VISIBLE
         } else {
             findViewById<LinearLayout>(R.id.row_notif_perm).visibility = LinearLayout.GONE
         }
@@ -242,29 +257,28 @@ class MainActivity : Activity() {
     private fun buildImeList() {
         imeContainer.removeAllViews()
         val density = resources.displayMetrics.density
-        val padding = (12 * density).toInt()
         val activity = this@MainActivity
-
-        val hint = TextView(this).apply {
-            text = getString(R.string.tap_to_switch)
-            textSize = 13f
-            setAlpha(0.6f)
-        }
-        imeContainer.addView(hint)
 
         for (ime in ImeSwitcher.enabledImes(this)) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(padding, padding, padding, padding)
+                setPadding((10 * density).toInt(), (10 * density).toInt(), (10 * density).toInt(), (10 * density).toInt())
+                if (ime.isCurrent) setBackgroundResource(R.drawable.bg_row_current)
+                minimumHeight = (52 * density).toInt()
+
                 addView(ImageView(context).apply {
                     ime.icon?.let { setImageDrawable(it) }
-                    layoutParams = LinearLayout.LayoutParams((24 * density).toInt(), (24 * density).toInt())
+                    setBackgroundResource(R.drawable.bg_icon_tile)
+                    setPadding((7 * density).toInt(), (7 * density).toInt(), (7 * density).toInt(), (7 * density).toInt())
+                    layoutParams = LinearLayout.LayoutParams((34 * density).toInt(), (34 * density).toInt())
                 })
+
                 addView(TextView(context).apply {
                     text = ime.label
-                    textSize = 16f
+                    textSize = 15f
                     isSingleLine = true
+                    setTextColor(getColor(R.color.text_main))
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
                     ).apply {
@@ -272,16 +286,21 @@ class MainActivity : Activity() {
                         weight = 1f
                     }
                 })
+
                 if (ime.isCurrent) {
                     addView(TextView(context).apply {
                         text = getString(R.string.current_tag)
-                        textSize = 13f
-                        setTextColor(
-                            if (ImeSwitcher.canDirectSwitch(context)) 0xFF0E9F6E.toInt()
-                            else 0xFF888888.toInt()
+                        textSize = 12f
+                        typeface = Typeface.DEFAULT_BOLD
+                        setBackgroundResource(R.drawable.bg_pill_accent)
+                        setTextColor(getColor(R.color.brand))
+                        setPadding(
+                            (10 * density).toInt(), (3 * density).toInt(),
+                            (10 * density).toInt(), (3 * density).toInt()
                         )
                     })
                 }
+
                 setOnClickListener {
                     val direct = ImeSwitcher.switchTo(activity, ime.id)
                     Toast.makeText(

@@ -1,4 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#111318</color>
+    <!-- Surfaces & text (dark) -->
+    <color name="brand">#B4A2F5</color>
+    <color name="brand_deep">#6B59C4</color>
+    <color name="brand_soft">#2C2740</color>
+
+    <color name="bg">#101015</color>
+    <color name="card">#1C1B24</color>
+    <color name="card_ripple">#292536</color>
+    <color name="divider">#2A2933</color>
+    <color name="text_main">#E6E3EE</color>
+    <color name="text_sub">#9C98AC</color>
+
+    <!-- Status pills (dark) -->
+    <color name="pill_ok_text">#7BDB9C</color>
+    <color name="pill_ok_bg">#1D3324</color>
+    <color name="pill_warn_text">#F2C566</color>
+    <color name="pill_warn_bg">#38301A</color>
+
+    <!-- Overlay surfaces (dark) -->
+    <color name="panel_bg">#F21E1E27</color>
+    <color name="panel_row">#14FFFFFF</color>
+
+    <!-- Gradient header (dark) -->
+    <color name="header_text">#FFFFFF</color>
+    <color name="header_sub">#C7BEF0</color>
 </resources>
