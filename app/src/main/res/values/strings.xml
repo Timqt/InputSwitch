@@ -47,7 +47,15 @@
     <string name="sw_notification">Persistent notification</string>
     <string name="sw_notification_desc">Switch buttons in the notification shade</string>
 
-    <string name="footer_privacy">No network access · no ads · no tracking</string>
+    <string name="footer_privacy">No ads · no tracking · only network use: checking for updates</string>
+
+    <string name="update_available">Update available: v%1$s</string>
+    <string name="update_download">Get it</string>
+    <string name="check_update">Check for updates</string>
+    <string name="current_version">Current version: v%1$s</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_latest">You are on the latest version</string>
+    <string name="update_failed">Update check failed — no network?</string>
 
     <string name="adb_guide_title">Grant direct switching via ADB</string>
     <string name="adb_guide_text">1. Enable USB or wireless debugging on your phone.\n2. Connect from a computer with ADB and run:\n\n%1$s\n\n3. Reopen this app — the permission row will show \"granted\".</string>

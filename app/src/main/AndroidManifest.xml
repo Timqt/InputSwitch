@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Update check (GitHub Releases API) — the app's only network usage -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Granted once via ADB to allow direct IME switching (see in-app guide) -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <!-- Floating bubble -->

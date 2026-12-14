@@ -57,11 +57,12 @@ Grab the APK from [GitHub Releases](../../releases) and install it. The APK is d
 
 ### Privacy
 
-InputSwitch has **no network permission** at all — it cannot connect to the internet, contains no ads and no analytics. Permissions used:
+InputSwitch is ad-free and tracking-free. Its **only** network request is checking GitHub Releases for a newer version (shown as an in-app banner, also triggerable manually). Permissions used:
 
 | Permission | Why |
 | --- | --- |
-| `WRITE_SECURE_SETTINGS` | Direct IME switching (optional, via Shizuku or ADB) |
+| `INTERNET` | Update check only (GitHub Releases API) |
+| `WRITE_SECURE_SETTINGS` | Direct IME switching (optional, via Shizuku, Root or ADB) |
 | `SYSTEM_ALERT_WINDOW` | Floating bubble |
 | `POST_NOTIFICATIONS` | Persistent switcher notification |
 | `FOREGROUND_SERVICE` | Keeps the bubble / notification alive |
@@ -131,11 +132,12 @@ InputSwitch has **no network permission** at all — it cannot connect to the in
 
 ### 隐私
 
-InputSwitch **没有申请网络权限** —— 无法联网，无广告、无统计。使用的权限：
+InputSwitch 无广告、无跟踪。**唯一**的网络请求是检查 GitHub Releases 上是否有新版本（应用内横幅提示，也可手动触发）。使用的权限：
 
 | 权限 | 用途 |
 | --- | --- |
-| `WRITE_SECURE_SETTINGS` | 一键直切输入法（可选，Shizuku 或 ADB 授权） |
+| `INTERNET` | 仅用于检查更新（GitHub Releases API） |
+| `WRITE_SECURE_SETTINGS` | 一键直切输入法（可选，Shizuku、Root 或 ADB 授权） |
 | `SYSTEM_ALERT_WINDOW` | 悬浮球 |
 | `POST_NOTIFICATIONS` | 常驻切换通知 |
 | `FOREGROUND_SERVICE` | 维持悬浮球 / 通知 |

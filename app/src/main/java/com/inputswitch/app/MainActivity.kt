@@ -28,6 +28,7 @@ class MainActivity : Activity() {
     private lateinit var pillDirect: TextView
     private lateinit var btnSecure: Button
     private lateinit var btnRoot: Button
+    private lateinit var btnUpdate: Button
     private lateinit var pillShizuku: TextView
     private lateinit var btnShizuku: Button
     private lateinit var pillOverlay: TextView
@@ -37,9 +38,15 @@ class MainActivity : Activity() {
     private lateinit var imeContainer: LinearLayout
     private lateinit var swFloating: android.widget.Switch
     private lateinit var swNotification: android.widget.Switch
+    private lateinit var cardUpdate: LinearLayout
+    private lateinit var textUpdate: TextView
+    private lateinit var textCheckUpdate: TextView
 
     /** Guards against onCheckedChanged firing while we sync UI state in onResume. */
     private var syncing = false
+
+    /** One auto update check per process launch. */
+    private var checking = false
 
     /** Set when launched with EXTRA_SHOW_PICKER; consumed once the window has focus. */
     private var pendingPicker = false
@@ -53,6 +60,7 @@ class MainActivity : Activity() {
         pillDirect = findViewById(R.id.pill_direct)
         btnSecure = findViewById(R.id.btn_secure)
         btnRoot = findViewById(R.id.btn_root)
+        btnUpdate = findViewById(R.id.btn_update)
         pillShizuku = findViewById(R.id.pill_shizuku)
         btnShizuku = findViewById(R.id.btn_shizuku)
         pillOverlay = findViewById(R.id.pill_overlay)
@@ -62,6 +70,16 @@ class MainActivity : Activity() {
         imeContainer = findViewById(R.id.ime_container)
         swFloating = findViewById(R.id.sw_floating)
         swNotification = findViewById(R.id.sw_notification)
+        cardUpdate = findViewById(R.id.card_update)
+        textUpdate = findViewById(R.id.text_update)
+        textCheckUpdate = findViewById(R.id.text_check_update)
+
+        btnUpdate.setOnClickListener {
+            startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(UpdateChecker.latestReleasePage()))
+            )
+        }
+        textCheckUpdate.setOnClickListener { checkNow(auto = false) }
 
         btnSecure.setOnClickListener { showAdbGuide() }
 
@@ -149,6 +167,11 @@ class MainActivity : Activity() {
             FloatingService.start(this)
         }
         refresh()
+        // Auto check for updates once per process launch, then manual anytime.
+        if (!autoCheckDone) {
+            autoCheckDone = true
+            checkNow(auto = true)
+        }
         // Ground-truth IME list via Shizuku when available (some ROMs filter
         // the standard list); re-render once it lands.
         ImeSwitcher.refreshAuthoritativeList(this) { runOnUiThread { refresh() } }
@@ -342,6 +365,39 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun checkNow(auto: Boolean) {
+        if (checking) return
+        checking = true
+        if (!auto) textCheckUpdate.setText(R.string.update_checking)
+        Thread {
+            val tag = UpdateChecker.fetchLatestTagName()
+            runOnUiThread {
+                checking = false
+                val current = currentVersion()
+                textCheckUpdate.text = getString(R.string.current_version, current)
+                when {
+                    tag == null -> {
+                        if (!auto) Toast.makeText(this, R.string.update_failed, Toast.LENGTH_SHORT).show()
+                    }
+                    UpdateChecker.isNewer(tag, current) -> {
+                        textUpdate.text = getString(R.string.update_available, tag.removePrefix("v"))
+                        cardUpdate.visibility = LinearLayout.VISIBLE
+                    }
+                    else -> {
+                        cardUpdate.visibility = LinearLayout.GONE
+                        if (!auto) Toast.makeText(this, R.string.update_latest, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun currentVersion(): String = try {
+        packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+    } catch (_: Exception) {
+        ""
+    }
+
     private fun tryGrantViaShizuku() {
         ShizukuHelper.grantSelf(this) { ok ->
             runOnUiThread {
@@ -380,5 +436,7 @@ class MainActivity : Activity() {
 
     companion object {
         const val EXTRA_SHOW_PICKER = "show_picker"
+
+        private var autoCheckDone = false
     }
 }
