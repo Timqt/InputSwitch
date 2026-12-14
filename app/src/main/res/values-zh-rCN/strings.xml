@@ -42,7 +42,7 @@
     <string name="current_tag">当前</string>
 
     <string name="sw_floating">悬浮球</string>
-    <string name="sw_floating_desc">可拖动的悬浮球，点开面板即切</string>
+    <string name="sw_floating_desc">可拖动贴边收缩，点小条即切</string>
     <string name="sw_notification">常驻通知</string>
     <string name="sw_notification_desc">在通知栏放置切换按钮</string>
 
