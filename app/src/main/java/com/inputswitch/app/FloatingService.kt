@@ -86,20 +86,22 @@ class FloatingService : Service() {
     // ---- Floating bubble -------------------------------------------------
 
     private fun bubbleSizePx(): Int = (46 * resources.displayMetrics.density).toInt()
-    private fun barSizePx(): Int = (56 * resources.displayMetrics.density).toInt()
+    private fun barWidthPx(): Int = (56 * resources.displayMetrics.density).toInt()
     private fun barHeightPx(): Int = (44 * resources.displayMetrics.density).toInt()
 
-    /** Distance from an edge that still counts as "drop near the edge". */
-    private fun edgeZonePx(): Int = (90 * resources.displayMetrics.density).toInt()
+    /** Docked bar hides ~62% off-screen, leaving a small grab sliver. */
+    private fun dockedBarX(side: Int): Int {
+        val hidden = (barWidthPx() * DOCK_HIDDEN_FRACTION).toInt()
+        return if (side == SIDE_LEFT) -hidden
+        else resources.displayMetrics.widthPixels - barWidthPx() + hidden
+    }
 
     private fun applyDockedLook(view: View, side: Int) {
         view.setBackgroundResource(R.drawable.bg_dock_bar)
         val params = view.layoutParams as WindowManager.LayoutParams
-        params.width = barSizePx()
+        params.width = barWidthPx()
         params.height = barHeightPx()
-        val margin = (4 * resources.displayMetrics.density).toInt()
-        params.x = if (side == SIDE_LEFT) margin
-        else resources.displayMetrics.widthPixels - barSizePx() - margin
+        params.x = dockedBarX(side)
         if (view.parent != null) {
             try { wm.updateViewLayout(view, params) } catch (_: Exception) {}
         }
@@ -129,7 +131,8 @@ class FloatingService : Service() {
             bubbleSizePx(),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -141,12 +144,10 @@ class FloatingService : Service() {
             // attached yet, so layoutParams is null until addView).
             docked = true
             dockSide = Prefs.bubbleSide(this)
-            params.width = barSizePx()
+            params.width = barWidthPx()
             params.height = barHeightPx()
             view.setBackgroundResource(R.drawable.bg_dock_bar)
-            val margin = (4 * resources.displayMetrics.density).toInt()
-            params.x = if (dockSide == SIDE_LEFT) margin
-            else resources.displayMetrics.widthPixels - barSizePx() - margin
+            params.x = dockedBarX(dockSide)
         }
 
         val slop = ViewConfiguration.get(this).scaledTouchSlop
@@ -177,21 +178,15 @@ class FloatingService : Service() {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (moved) {
-                        val centerX = params.x + v.width / 2f
-                        val screenW = resources.displayMetrics.widthPixels.toFloat()
-                        val nearEdge = minOf(centerX, screenW - centerX) < edgeZonePx().toFloat()
-                        if (nearEdge) {
-                            val side = if (centerX < screenW / 2f) SIDE_LEFT else SIDE_RIGHT
-                            docked = true
-                            dockSide = side
-                            Prefs.setBubbleDock(this@FloatingService, true, side)
-                            applyDockedLook(v, side)
-                        } else {
-                            // Dropped in the middle: keep exactly where it is.
-                            docked = false
-                            Prefs.setBubbleDock(this@FloatingService, false, dockSide)
-                            Prefs.setBubblePos(this@FloatingService, params.x, params.y)
-                        }
+                        // Any drop docks: snap to the nearest edge and tuck
+                        // most of the bar off-screen, leaving a small sliver.
+                        val side = if (params.x + v.width / 2f <
+                            resources.displayMetrics.widthPixels / 2f
+                        ) SIDE_LEFT else SIDE_RIGHT
+                        docked = true
+                        dockSide = side
+                        Prefs.setBubbleDock(this@FloatingService, true, side)
+                        applyDockedLook(v, side)
                     } else if (wasDocked) {
                         docked = false
                         Prefs.setBubbleDock(this@FloatingService, false, dockSide)
@@ -359,6 +354,7 @@ class FloatingService : Service() {
 
         const val SIDE_LEFT = 0
         const val SIDE_RIGHT = 1
+        private const val DOCK_HIDDEN_FRACTION = 0.62f
 
         fun buildNotification(context: Context): Notification {
             val switchIntent = { id: String, code: Int ->
