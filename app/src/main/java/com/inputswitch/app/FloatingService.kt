@@ -86,7 +86,7 @@ class FloatingService : Service() {
     // ---- Floating bubble -------------------------------------------------
 
     private fun bubbleSizePx(): Int = (46 * resources.displayMetrics.density).toInt()
-    private fun barWidthPx(): Int = (56 * resources.displayMetrics.density).toInt()
+    private fun barWidthPx(): Int = (64 * resources.displayMetrics.density).toInt()
     private fun barHeightPx(): Int = (44 * resources.displayMetrics.density).toInt()
 
     /** Docked bar hides ~62% off-screen, leaving a small grab sliver. */
@@ -190,6 +190,13 @@ class FloatingService : Service() {
                     } else if (wasDocked) {
                         docked = false
                         Prefs.setBubbleDock(this@FloatingService, false, dockSide)
+                        // Slide fully on screen near the same edge and restore
+                        // the circle size — staying at the edge coordinate with
+                        // the smaller size would look like a deformed sliver.
+                        val margin = (12 * resources.displayMetrics.density).toInt()
+                        params.x = if (dockSide == SIDE_LEFT) margin
+                        else resources.displayMetrics.widthPixels - bubbleSizePx() - margin
+                        Prefs.setBubblePos(this@FloatingService, params.x, params.y)
                         applyBubbleLook(v)
                         showPanel()
                     } else {
@@ -354,7 +361,7 @@ class FloatingService : Service() {
 
         const val SIDE_LEFT = 0
         const val SIDE_RIGHT = 1
-        private const val DOCK_HIDDEN_FRACTION = 0.62f
+        private const val DOCK_HIDDEN_FRACTION = 0.58f
 
         fun buildNotification(context: Context): Notification {
             val switchIntent = { id: String, code: Int ->
