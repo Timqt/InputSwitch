@@ -13,7 +13,10 @@
     <string name="sec_entries">切换入口</string>
 
     <string name="perm_secure_title">一键直切</string>
-    <string name="perm_secure_desc">通过 ADB 授权一次后，所有入口都能真正一键切换。未授权时，每次切换会弹出系统选择框（多一步）。</string>
+    <string name="perm_secure_desc">通过 ADB、Root 或 Shizuku 授权一次后，所有入口都能真正一键切换。未授权时，每次切换会弹出系统选择框（多一步）。</string>
+    <string name="root_grant">Root 授权</string>
+    <string name="toast_root_granted">已通过 Root 开启一键直切</string>
+    <string name="toast_root_failed">Root 授权失败（设备未 Root 或被拒绝）</string>
     <string name="perm_shizuku_title">Shizuku 授权</string>
     <string name="perm_shizuku_desc">无需电脑：安装并启动 Shizuku（无线调试或 Root 方式），点击「授权」即可开启一键直切。</string>
     <string name="shizuku_not_installed">未安装</string>

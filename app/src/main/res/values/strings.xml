@@ -14,7 +14,10 @@
     <string name="sec_entries">Entry points</string>
 
     <string name="perm_secure_title">Direct switching</string>
-    <string name="perm_secure_desc">A one-time ADB grant enables true one-tap switching everywhere. Without it, every switch opens the system picker dialog (one extra step).</string>
+    <string name="perm_secure_desc">Grant once via ADB, Root, or Shizuku and every entry point switches in one tap. Without it, every switch opens the system picker dialog (one extra step).</string>
+    <string name="root_grant">Root grant</string>
+    <string name="toast_root_granted">Direct switching granted via Root</string>
+    <string name="toast_root_failed">Root grant failed — device not rooted or access denied</string>
     <string name="perm_shizuku_title">Shizuku authorization</string>
     <string name="perm_shizuku_desc">No PC needed: install and start Shizuku (via wireless debugging or root), then tap Authorize to enable direct switching.</string>
     <string name="shizuku_not_installed">not installed</string>

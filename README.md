@@ -29,7 +29,11 @@ Since Android 10, a normal app cannot silently change the system keyboard. Input
 1. Install [Shizuku](https://github.com/RikkaApps/Shizuku) and start it (via wireless debugging on Android 11+, or root).
 2. Open InputSwitch → tap **Authorize** next to the Shizuku row. Done.
 
-**Option B — ADB (about 30 seconds):**
+**Option B — Root (one tap):**
+
+1. On a rooted device, open InputSwitch → tap **Root grant**. Done (Magisk-style `su`).
+
+**Option C — ADB (about 30 seconds):**
 
 1. Enable USB or wireless debugging on your phone.
 2. From a computer with ADB installed, run:
@@ -99,7 +103,11 @@ InputSwitch has **no network permission** at all — it cannot connect to the in
 1. 安装并启动 [Shizuku](https://github.com/RikkaApps/Shizuku)（Android 11+ 可用无线调试启动，或 Root 启动）。
 2. 打开 InputSwitch → 点击 Shizuku 行的「授权」。完成。
 
-**方式二 —— ADB（约 30 秒）：**
+**方式二 —— Root（点一下就行）：**
+
+1. 已 Root 的设备上，打开 InputSwitch → 点击「Root 授权」。完成（Magisk 等 `su`）。
+
+**方式三 —— ADB（约 30 秒）：**
 
 1. 手机开启 USB 调试或无线调试。
 2. 电脑执行：

@@ -147,24 +147,50 @@
                         android:textColor="@color/text_sub"
                         android:textSize="13sp" />
 
-                    <Button
-                        android:id="@+id/btn_secure"
-                        style="?android:attr/borderlessButtonStyle"
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="end"
                         android:layout_marginTop="6dp"
-                        android:background="@drawable/bg_btn_tonal"
-                        android:minWidth="0dp"
-                        android:minHeight="0dp"
-                        android:paddingStart="16dp"
-                        android:paddingEnd="16dp"
-                        android:paddingTop="7dp"
-                        android:paddingBottom="7dp"
-                        android:text="@string/guide"
-                        android:textColor="@color/brand"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
+                        android:gravity="end"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btn_root"
+                            style="?android:attr/borderlessButtonStyle"
+                android:textAllCaps="false"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:background="@drawable/bg_btn_tonal"
+                            android:minWidth="0dp"
+                            android:minHeight="0dp"
+                            android:paddingStart="16dp"
+                            android:paddingEnd="16dp"
+                            android:paddingTop="7dp"
+                            android:paddingBottom="7dp"
+                            android:text="@string/root_grant"
+                            android:textColor="@color/brand"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/btn_secure"
+                            style="?android:attr/borderlessButtonStyle"
+                android:textAllCaps="false"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_btn_tonal"
+                            android:minWidth="0dp"
+                            android:minHeight="0dp"
+                            android:paddingStart="16dp"
+                            android:paddingEnd="16dp"
+                            android:paddingTop="7dp"
+                            android:paddingBottom="7dp"
+                            android:text="@string/guide"
+                            android:textColor="@color/brand"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <View
@@ -234,6 +260,7 @@
                     <Button
                         android:id="@+id/btn_shizuku"
                         style="?android:attr/borderlessButtonStyle"
+                android:textAllCaps="false"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_gravity="end"
@@ -293,6 +320,7 @@
                     <Button
                         android:id="@+id/btn_overlay"
                         style="?android:attr/borderlessButtonStyle"
+                android:textAllCaps="false"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="8dp"
@@ -361,6 +389,7 @@
                     <Button
                         android:id="@+id/btn_notif"
                         style="?android:attr/borderlessButtonStyle"
+                android:textAllCaps="false"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="8dp"

@@ -27,6 +27,7 @@ class MainActivity : Activity() {
     private lateinit var textMode: TextView
     private lateinit var pillDirect: TextView
     private lateinit var btnSecure: Button
+    private lateinit var btnRoot: Button
     private lateinit var pillShizuku: TextView
     private lateinit var btnShizuku: Button
     private lateinit var pillOverlay: TextView
@@ -51,6 +52,7 @@ class MainActivity : Activity() {
         textMode = findViewById(R.id.text_mode)
         pillDirect = findViewById(R.id.pill_direct)
         btnSecure = findViewById(R.id.btn_secure)
+        btnRoot = findViewById(R.id.btn_root)
         pillShizuku = findViewById(R.id.pill_shizuku)
         btnShizuku = findViewById(R.id.btn_shizuku)
         pillOverlay = findViewById(R.id.pill_overlay)
@@ -62,6 +64,20 @@ class MainActivity : Activity() {
         swNotification = findViewById(R.id.sw_notification)
 
         btnSecure.setOnClickListener { showAdbGuide() }
+
+        btnRoot.setOnClickListener {
+            if (ImeSwitcher.canDirectSwitch(this)) {
+                refresh()
+            } else {
+                val ok = RootHelper.grantSelf(this)
+                Toast.makeText(
+                    this,
+                    getString(if (ok) R.string.toast_root_granted else R.string.toast_root_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
+                refresh()
+            }
+        }
 
         btnShizuku.setOnClickListener {
             // No direct-switch branch here: the row is only visible while
@@ -204,6 +220,7 @@ class MainActivity : Activity() {
 
         setPill(pillDirect, direct)
         btnSecure.visibility = if (direct) Button.GONE else Button.VISIBLE
+        btnRoot.visibility = if (direct) Button.GONE else Button.VISIBLE
 
         // Show the Shizuku row while it can still be authorized: without the
         // direct-switch permission it's the second auth path; with it, it's the
