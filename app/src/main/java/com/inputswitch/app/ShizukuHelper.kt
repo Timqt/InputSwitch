@@ -23,7 +23,7 @@ object ShizukuHelper {
     private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
     private const val SHIZUKU_RELEASES_URL = "https://github.com/RikkaApps/Shizuku/releases"
     private const val DIRECT_SWITCH_PERMISSION = "android.permission.WRITE_SECURE_SETTINGS"
-    private const val USER_SERVICE_VERSION = 2
+    private const val USER_SERVICE_VERSION = 3
 
     /** Shizuku manager app installed? */
     fun installed(context: Context): Boolean = try {
@@ -57,11 +57,20 @@ object ShizukuHelper {
     }
 
     /**
-     * Runs `pm grant <self> WRITE_SECURE_SETTINGS` via a Shizuku UserService,
-     * then reports the result. Callback arrives on a binder thread.
+     * Runs `pm grant` on ourselves through Shizuku's shell.
+     * Callback arrives on a binder thread.
      */
     fun grantSelf(context: Context, callback: (Boolean) -> Unit) {
-        android.util.Log.i(TAG, "grantSelf: start (running=${running()}, permitted=${permitted()})")
+        shellPm(context, "grant", callback)
+    }
+
+    /** Counterpart of [grantSelf]: removes the direct-switch permission. */
+    fun revokeDirectSwitch(context: Context, callback: (Boolean) -> Unit) {
+        shellPm(context, "revoke", callback)
+    }
+
+    private fun shellPm(context: Context, action: String, callback: (Boolean) -> Unit) {
+        android.util.Log.i(TAG, "shellPm: $action (running=${running()}, permitted=${permitted()})")
         val args = Shizuku.UserServiceArgs(ComponentName(context, ShizukuGrantService::class.java))
             .processNameSuffix("grant")
             .version(USER_SERVICE_VERSION)
@@ -71,12 +80,16 @@ object ShizukuHelper {
                 var ok = false
                 try {
                     val service = IShizukuGrantService.Stub.asInterface(binder)
-                    ok = service.grant(context.packageName, DIRECT_SWITCH_PERMISSION) == 0
+                    ok = if (action == "grant") {
+                        service.grant(context.packageName, DIRECT_SWITCH_PERMISSION) == 0
+                    } else {
+                        service.revoke(context.packageName, DIRECT_SWITCH_PERMISSION) == 0
+                    }
                 } catch (_: Throwable) {
                 } finally {
                     try { Shizuku.unbindUserService(args, this, true) } catch (_: Throwable) {}
                 }
-                android.util.Log.i(TAG, "grantSelf: done ok=$ok")
+                android.util.Log.i(TAG, "shellPm: $action done ok=$ok")
                 callback(ok)
             }
 

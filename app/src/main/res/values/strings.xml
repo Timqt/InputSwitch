@@ -18,6 +18,13 @@
     <string name="root_grant">Root grant</string>
     <string name="toast_root_granted">Direct switching granted via Root</string>
     <string name="toast_root_failed">Root grant failed — device not rooted or access denied</string>
+
+    <string name="direct_off_title">Turn off direct switching</string>
+    <string name="direct_off_text">This revokes the WRITE_SECURE_SETTINGS permission — every entry point falls back to the system picker dialog.</string>
+    <string name="direct_off_confirm">Turn off &amp; revoke</string>
+    <string name="toast_direct_off">Direct switching is off</string>
+    <string name="toast_revoke_failed">Could not revoke — use the ADB command below</string>
+    <string name="adb_revoke_title">Revoke the permission via ADB</string>
     <string name="perm_shizuku_title">Shizuku authorization</string>
     <string name="perm_shizuku_desc">No PC needed: install and start Shizuku (via wireless debugging or root), then tap Authorize to enable direct switching.</string>
     <string name="shizuku_not_installed">not installed</string>

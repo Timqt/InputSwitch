@@ -17,6 +17,13 @@
     <string name="root_grant">Root 授权</string>
     <string name="toast_root_granted">已通过 Root 开启一键直切</string>
     <string name="toast_root_failed">Root 授权失败（设备未 Root 或被拒绝）</string>
+
+    <string name="direct_off_title">关闭一键直切</string>
+    <string name="direct_off_text">将撤销 WRITE_SECURE_SETTINGS 权限，所有入口恢复为弹出系统选择框。</string>
+    <string name="direct_off_confirm">关闭并撤销</string>
+    <string name="toast_direct_off">一键直切已关闭</string>
+    <string name="toast_revoke_failed">撤销失败——请使用下方 ADB 命令</string>
+    <string name="adb_revoke_title">通过 ADB 撤销权限</string>
     <string name="perm_shizuku_title">Shizuku 授权</string>
     <string name="perm_shizuku_desc">无需电脑：安装并启动 Shizuku（无线调试或 Root 方式），点击「授权」即可开启一键直切。</string>
     <string name="shizuku_not_installed">未安装</string>

@@ -44,6 +44,8 @@ Since Android 10, a normal app cannot silently change the system keyboard. Input
 
 3. Reopen InputSwitch — the app shows the same command with a copy button.
 
+Once granted, the Direct switching row shows an on/off switch — turning it off revokes the permission (via Shizuku, Root, or a one-tap ADB command).
+
 ### Install
 
 Grab the APK from [GitHub Releases](../../releases) and install it. The APK is debug-signed for convenience.
@@ -118,6 +120,8 @@ InputSwitch is ad-free and tracking-free. Its **only** network request is checki
    ```
 
 3. 重新打开 InputSwitch —— 应用内会显示同样这条命令，并带一键复制按钮。
+
+授权后「一键直切」行会出现开关——关闭开关即撤销权限（走 Shizuku、Root，或一键复制 ADB 命令）。
 
 ### 安装
 

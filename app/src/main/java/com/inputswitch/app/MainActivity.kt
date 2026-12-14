@@ -29,6 +29,7 @@ class MainActivity : Activity() {
     private lateinit var btnSecure: Button
     private lateinit var btnRoot: Button
     private lateinit var btnUpdate: Button
+    private lateinit var swDirect: android.widget.Switch
     private lateinit var pillShizuku: TextView
     private lateinit var btnShizuku: Button
     private lateinit var pillOverlay: TextView
@@ -61,6 +62,12 @@ class MainActivity : Activity() {
         btnSecure = findViewById(R.id.btn_secure)
         btnRoot = findViewById(R.id.btn_root)
         btnUpdate = findViewById(R.id.btn_update)
+        swDirect = findViewById(R.id.sw_direct)
+
+        swDirect.setOnCheckedChangeListener { _, checked ->
+            if (syncing) return@setOnCheckedChangeListener
+            if (!checked) confirmDirectOff() else refresh()
+        }
         pillShizuku = findViewById(R.id.pill_shizuku)
         btnShizuku = findViewById(R.id.btn_shizuku)
         pillOverlay = findViewById(R.id.pill_overlay)
@@ -81,7 +88,12 @@ class MainActivity : Activity() {
         }
         textCheckUpdate.setOnClickListener { checkNow(auto = false) }
 
-        btnSecure.setOnClickListener { showAdbGuide() }
+        btnSecure.setOnClickListener {
+            showAdbCommand(
+                R.string.adb_guide_title,
+                "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
+            )
+        }
 
         btnRoot.setOnClickListener {
             if (ImeSwitcher.canDirectSwitch(this)) {
@@ -242,6 +254,8 @@ class MainActivity : Activity() {
         pillMode.setText(if (direct) R.string.mode_on else R.string.mode_off)
 
         setPill(pillDirect, direct)
+        swDirect.isChecked = direct
+        swDirect.visibility = if (direct) android.widget.Switch.VISIBLE else android.widget.Switch.GONE
         btnSecure.visibility = if (direct) Button.GONE else Button.VISIBLE
         btnRoot.visibility = if (direct) Button.GONE else Button.VISIBLE
 
@@ -419,11 +433,49 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun showAdbGuide() {
-        val command = "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
+    private fun confirmDirectOff() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.direct_off_title)
+            .setMessage(R.string.direct_off_text)
+            .setPositiveButton(R.string.direct_off_confirm) { _, _ -> doRevokeDirect() }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
+    private fun doRevokeDirect() {
+        when {
+            ShizukuHelper.running() && ShizukuHelper.permitted() ->
+                ShizukuHelper.revokeDirectSwitch(this) { ok ->
+                    runOnUiThread {
+                        Toast.makeText(
+                            this,
+                            getString(
+                                if (ok) R.string.toast_direct_off else R.string.toast_revoke_failed
+                            ),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        refresh()
+                    }
+                }
+            else -> {
+                val ok = RootHelper.revokeSelf(this)
+                if (ok) {
+                    Toast.makeText(this, R.string.toast_direct_off, Toast.LENGTH_SHORT).show()
+                    refresh()
+                } else {
+                    showAdbCommand(
+                        R.string.adb_revoke_title,
+                        "adb shell pm revoke $packageName android.permission.WRITE_SECURE_SETTINGS"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun showAdbCommand(titleRes: Int, command: String) {
         val message = getString(R.string.adb_guide_text, command)
         android.app.AlertDialog.Builder(this)
-            .setTitle(R.string.adb_guide_title)
+            .setTitle(titleRes)
             .setMessage(message)
             .setPositiveButton(R.string.copy) { _, _ ->
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
