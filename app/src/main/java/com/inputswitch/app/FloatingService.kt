@@ -9,17 +9,13 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
-import android.animation.ValueAnimator
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
-import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -31,7 +27,10 @@ import android.widget.Toast
  *  - the persistent switcher notification (buttons per keyboard + a picker action)
  *  - the draggable floating bubble that expands into a keyboard panel
  *
- * Runs only while at least one of the two toggles is enabled.
+ * Bubble behavior: drag and drop within EDGE_ZONE of a screen edge morphs it
+ * into a fully visible vertical bar docked at that edge (comfortable touch
+ * target); dropped anywhere else it just stays where the user left it.
+ * Tapping the docked bar slides it out and opens the panel.
  */
 class FloatingService : Service() {
 
@@ -39,11 +38,6 @@ class FloatingService : Service() {
     private var bubble: View? = null
     private var panel: View? = null
 
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private var autoDock: Runnable? = null
-
-    // Edge-docking: bubble snaps to the nearest edge and slides partly
-    // off-screen, leaving a small grab sliver (like ROM edge balls).
     private var docked = false
     private var dockSide = SIDE_LEFT
 
@@ -84,7 +78,6 @@ class FloatingService : Service() {
     }
 
     override fun onDestroy() {
-        cancelAutoDock()
         hidePanel()
         hideBubble()
         super.onDestroy()
@@ -93,69 +86,31 @@ class FloatingService : Service() {
     // ---- Floating bubble -------------------------------------------------
 
     private fun bubbleSizePx(): Int = (46 * resources.displayMetrics.density).toInt()
+    private fun barSizePx(): Int = (56 * resources.displayMetrics.density).toInt()
+    private fun barHeightPx(): Int = (44 * resources.displayMetrics.density).toInt()
 
-    /** Window x for the docked state: ~55% of the bubble hidden off-screen. */
-    private fun dockedX(side: Int, size: Int): Int {
-        val hidden = (size * DOCK_HIDDEN_FRACTION).toInt()
-        return if (side == SIDE_LEFT) -hidden
-        else resources.displayMetrics.widthPixels - size + hidden
-    }
+    /** Distance from an edge that still counts as "drop near the edge". */
+    private fun edgeZonePx(): Int = (90 * resources.displayMetrics.density).toInt()
 
-    private fun nearestSide(view: View): Int {
+    private fun applyDockedLook(view: View, side: Int) {
+        view.setBackgroundResource(R.drawable.bg_dock_bar)
         val params = view.layoutParams as WindowManager.LayoutParams
-        val center = params.x + view.width / 2f
-        return if (center < resources.displayMetrics.widthPixels / 2f) SIDE_LEFT else SIDE_RIGHT
-    }
-
-    private fun dockBubble(view: View, side: Int, animate: Boolean) {
-        docked = true
-        dockSide = side
-        Prefs.setBubbleDock(this, true, side)
-        moveBubbleTo(view, dockedX(side, view.width), animate)
-    }
-
-    private fun undockBubble(view: View, animate: Boolean) {
-        docked = false
-        Prefs.setBubbleDock(this, false, dockSide)
-        val margin = (12 * resources.displayMetrics.density).toInt()
-        val target = if (dockSide == SIDE_LEFT) margin
-        else resources.displayMetrics.widthPixels - view.width - margin
-        Prefs.setBubblePos(this, target, (view.layoutParams as WindowManager.LayoutParams).y)
-        moveBubbleTo(view, target, animate)
-    }
-
-    private fun moveBubbleTo(view: View, targetX: Int, animate: Boolean) {
-        val params = view.layoutParams as WindowManager.LayoutParams
-        if (!animate) {
-            params.x = targetX
+        params.width = barSizePx()
+        params.height = barHeightPx()
+        val margin = (4 * resources.displayMetrics.density).toInt()
+        params.x = if (side == SIDE_LEFT) margin
+        else resources.displayMetrics.widthPixels - barSizePx() - margin
+        if (view.parent != null) {
             try { wm.updateViewLayout(view, params) } catch (_: Exception) {}
-            return
-        }
-        ValueAnimator.ofInt(params.x, targetX).apply {
-            duration = 220
-            interpolator = DecelerateInterpolator()
-            addUpdateListener {
-                params.x = it.animatedValue as Int
-                try { wm.updateViewLayout(view, params) } catch (_: Exception) {}
-            }
-            start()
         }
     }
 
-    private fun scheduleAutoDock() {
-        cancelAutoDock()
-        autoDock = Runnable {
-            val view = bubble
-            if (view != null && panel == null && !docked) {
-                dockBubble(view, nearestSide(view), true)
-            }
-        }
-        mainHandler.postDelayed(autoDock!!, AUTO_DOCK_DELAY_MS)
-    }
-
-    private fun cancelAutoDock() {
-        autoDock?.let { mainHandler.removeCallbacks(it) }
-        autoDock = null
+    private fun applyBubbleLook(view: View) {
+        view.setBackgroundResource(R.drawable.bg_bubble)
+        val params = view.layoutParams as WindowManager.LayoutParams
+        params.width = bubbleSizePx()
+        params.height = bubbleSizePx()
+        try { wm.updateViewLayout(view, params) } catch (_: Exception) {}
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -174,8 +129,7 @@ class FloatingService : Service() {
             bubbleSizePx(),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -183,9 +137,16 @@ class FloatingService : Service() {
             y = Prefs.bubbleY(this@FloatingService)
         }
         if (Prefs.bubbleDocked(this)) {
+            // Restore docked geometry directly on the params (the view is not
+            // attached yet, so layoutParams is null until addView).
             docked = true
             dockSide = Prefs.bubbleSide(this)
-            params.x = dockedX(dockSide, bubbleSizePx())
+            params.width = barSizePx()
+            params.height = barHeightPx()
+            view.setBackgroundResource(R.drawable.bg_dock_bar)
+            val margin = (4 * resources.displayMetrics.density).toInt()
+            params.x = if (dockSide == SIDE_LEFT) margin
+            else resources.displayMetrics.widthPixels - barSizePx() - margin
         }
 
         val slop = ViewConfiguration.get(this).scaledTouchSlop
@@ -197,7 +158,6 @@ class FloatingService : Service() {
         view.setOnTouchListener { v, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    cancelAutoDock()
                     wasDocked = docked
                     docked = false
                     downX = event.rawX; downY = event.rawY
@@ -217,11 +177,25 @@ class FloatingService : Service() {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (moved) {
-                        Prefs.setBubblePos(this@FloatingService, params.x, params.y)
-                        dockBubble(v, nearestSide(v), true)
+                        val centerX = params.x + v.width / 2f
+                        val screenW = resources.displayMetrics.widthPixels.toFloat()
+                        val nearEdge = minOf(centerX, screenW - centerX) < edgeZonePx().toFloat()
+                        if (nearEdge) {
+                            val side = if (centerX < screenW / 2f) SIDE_LEFT else SIDE_RIGHT
+                            docked = true
+                            dockSide = side
+                            Prefs.setBubbleDock(this@FloatingService, true, side)
+                            applyDockedLook(v, side)
+                        } else {
+                            // Dropped in the middle: keep exactly where it is.
+                            docked = false
+                            Prefs.setBubbleDock(this@FloatingService, false, dockSide)
+                            Prefs.setBubblePos(this@FloatingService, params.x, params.y)
+                        }
                     } else if (wasDocked) {
-                        // Tap on the edge sliver: slide out and open the panel.
-                        undockBubble(v, true)
+                        docked = false
+                        Prefs.setBubbleDock(this@FloatingService, false, dockSide)
+                        applyBubbleLook(v)
                         showPanel()
                     } else {
                         togglePanel()
@@ -279,8 +253,8 @@ class FloatingService : Service() {
                     setTextColor(context.getColor(R.color.text_main))
                     textSize = 15f
                     layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { marginStart = (12 * density).toInt() }
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginStart = (12 * density).toInt() }
                 })
                 if (ime.isCurrent) {
                     addView(TextView(context).apply {
@@ -364,8 +338,6 @@ class FloatingService : Service() {
     private fun hidePanel() {
         panel?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         panel = null
-        // No interaction for a while → tuck the bubble back to the edge.
-        if (bubble != null && !docked) scheduleAutoDock()
     }
 
     private fun refreshNotification() {
@@ -387,8 +359,6 @@ class FloatingService : Service() {
 
         const val SIDE_LEFT = 0
         const val SIDE_RIGHT = 1
-        private const val DOCK_HIDDEN_FRACTION = 0.55f
-        private const val AUTO_DOCK_DELAY_MS = 4000L
 
         fun buildNotification(context: Context): Notification {
             val switchIntent = { id: String, code: Int ->

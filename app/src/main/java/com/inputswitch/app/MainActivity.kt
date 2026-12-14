@@ -7,14 +7,13 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
-import android.graphics.Typeface
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -24,18 +23,13 @@ import rikka.shizuku.Shizuku
 class MainActivity : Activity() {
 
     private lateinit var pillMode: TextView
-    private lateinit var textMode: TextView
     private lateinit var pillDirect: TextView
-    private lateinit var btnSecure: Button
-    private lateinit var btnRoot: Button
-    private lateinit var btnUpdate: Button
     private lateinit var swDirect: android.widget.Switch
     private lateinit var pillShizuku: TextView
     private lateinit var btnShizuku: Button
     private lateinit var pillOverlay: TextView
-    private lateinit var btnOverlay: Button
     private lateinit var pillNotif: TextView
-    private lateinit var btnNotif: Button
+    private lateinit var btnMore: Button
     private lateinit var imeContainer: LinearLayout
     private lateinit var swFloating: android.widget.Switch
     private lateinit var swNotification: android.widget.Switch
@@ -57,23 +51,13 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
 
         pillMode = findViewById(R.id.pill_mode)
-        textMode = findViewById(R.id.text_mode)
         pillDirect = findViewById(R.id.pill_direct)
-        btnSecure = findViewById(R.id.btn_secure)
-        btnRoot = findViewById(R.id.btn_root)
-        btnUpdate = findViewById(R.id.btn_update)
         swDirect = findViewById(R.id.sw_direct)
-
-        swDirect.setOnCheckedChangeListener { _, checked ->
-            if (syncing) return@setOnCheckedChangeListener
-            if (!checked) confirmDirectOff() else refresh()
-        }
         pillShizuku = findViewById(R.id.pill_shizuku)
         btnShizuku = findViewById(R.id.btn_shizuku)
         pillOverlay = findViewById(R.id.pill_overlay)
-        btnOverlay = findViewById(R.id.btn_overlay)
         pillNotif = findViewById(R.id.pill_notif)
-        btnNotif = findViewById(R.id.btn_notif)
+        btnMore = findViewById(R.id.btn_more)
         imeContainer = findViewById(R.id.ime_container)
         swFloating = findViewById(R.id.sw_floating)
         swNotification = findViewById(R.id.sw_notification)
@@ -81,37 +65,25 @@ class MainActivity : Activity() {
         textUpdate = findViewById(R.id.text_update)
         textCheckUpdate = findViewById(R.id.text_check_update)
 
-        btnUpdate.setOnClickListener {
+        findViewById<LinearLayout>(R.id.row_overlay).setOnClickListener {
             startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(UpdateChecker.latestReleasePage()))
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
             )
         }
-        textCheckUpdate.setOnClickListener { checkNow(auto = false) }
-
-        btnSecure.setOnClickListener {
-            showAdbCommand(
-                R.string.adb_guide_title,
-                "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
-            )
-        }
-
-        btnRoot.setOnClickListener {
-            if (ImeSwitcher.canDirectSwitch(this)) {
-                refresh()
-            } else {
-                val ok = RootHelper.grantSelf(this)
-                Toast.makeText(
-                    this,
-                    getString(if (ok) R.string.toast_root_granted else R.string.toast_root_failed),
-                    Toast.LENGTH_SHORT
-                ).show()
-                refresh()
+        findViewById<LinearLayout>(R.id.row_notif_perm).setOnClickListener {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
             }
         }
 
+        btnMore.setOnClickListener { showMoreMenu() }
+
+        swDirect.setOnCheckedChangeListener { _, checked ->
+            if (syncing) return@setOnCheckedChangeListener
+            if (checked) confirmDirectOn() else confirmDirectOff()
+        }
+
         btnShizuku.setOnClickListener {
-            // No direct-switch branch here: the row is only visible while
-            // Shizuku still has something to do (authorize or grant).
             when {
                 !ShizukuHelper.installed(this) -> ShizukuHelper.openDownloadPage(this)
                 !ShizukuHelper.running() -> showShizukuStartGuide()
@@ -128,17 +100,6 @@ class MainActivity : Activity() {
                     if (grantResult == PackageManager.PERMISSION_GRANTED) tryGrantViaShizuku()
                     refresh()
                 }
-            }
-        }
-
-        btnOverlay.setOnClickListener {
-            startActivity(
-                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
-            )
-        }
-        btnNotif.setOnClickListener {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
             }
         }
 
@@ -169,6 +130,13 @@ class MainActivity : Activity() {
             FloatingService.start(this)
             sendAction(FloatingService.ACTION_SET_NOTIFICATION, checked)
         }
+
+        findViewById<LinearLayout>(R.id.card_update).setOnClickListener {
+            startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(UpdateChecker.latestReleasePage()))
+            )
+        }
+        textCheckUpdate.setOnClickListener { checkNow(auto = false) }
     }
 
     override fun onResume() {
@@ -250,20 +218,15 @@ class MainActivity : Activity() {
 
         val direct = ImeSwitcher.canDirectSwitch(this)
 
-        textMode.text = getString(if (direct) R.string.mode_direct else R.string.mode_fallback)
         pillMode.setText(if (direct) R.string.mode_on else R.string.mode_off)
-
         setPill(pillDirect, direct)
         swDirect.isChecked = direct
         swDirect.visibility = if (direct) android.widget.Switch.VISIBLE else android.widget.Switch.GONE
-        btnSecure.visibility = if (direct) Button.GONE else Button.VISIBLE
-        btnRoot.visibility = if (direct) Button.GONE else Button.VISIBLE
 
-        // Show the Shizuku row while it can still be authorized: without the
-        // direct-switch permission it's the second auth path; with it, it's the
-        // ground-truth IME list source on ROMs that filter the standard list.
+        // Hide the Shizuku row when it's ready and already authorized: showing
+        // it there would only be noise (authorization is handled by the menu).
         val shizukuUsable = ShizukuHelper.installed(this) && ShizukuHelper.running()
-        val shizukuVisible = if (direct) shizukuUsable && !ShizukuHelper.permitted() else true
+        val shizukuVisible = !direct || !shizukuUsable || !ShizukuHelper.permitted()
         findViewById<LinearLayout>(R.id.row_shizuku).visibility =
             if (shizukuVisible) LinearLayout.VISIBLE else LinearLayout.GONE
         findViewById<android.view.View>(R.id.divider_shizuku).visibility =
@@ -290,15 +253,11 @@ class MainActivity : Activity() {
             )
         }
 
-        val overlayOk = Settings.canDrawOverlays(this)
-        setPill(pillOverlay, overlayOk)
-        btnOverlay.visibility = if (overlayOk) Button.GONE else Button.VISIBLE
+        setPill(pillOverlay, Settings.canDrawOverlays(this))
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             findViewById<LinearLayout>(R.id.row_notif_perm).visibility = LinearLayout.VISIBLE
-            val notifOk = notificationPermissionGranted()
-            setPill(pillNotif, notifOk)
-            btnNotif.visibility = if (notifOk) Button.GONE else Button.VISIBLE
+            setPill(pillNotif, notificationPermissionGranted())
         } else {
             findViewById<LinearLayout>(R.id.row_notif_perm).visibility = LinearLayout.GONE
         }
@@ -433,6 +392,47 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun showMoreMenu() {
+        val items = arrayOf(
+            getString(R.string.more_adb),
+            getString(R.string.root_grant),
+            getString(R.string.more_shizuku)
+        )
+        android.app.AlertDialog.Builder(this)
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> showAdbCommand(
+                        R.string.adb_guide_title,
+                        "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
+                    )
+                    1 -> {
+                        if (ImeSwitcher.canDirectSwitch(this)) {
+                            refresh()
+                        } else {
+                            val ok = RootHelper.grantSelf(this)
+                            Toast.makeText(
+                                this,
+                                getString(if (ok) R.string.toast_root_granted else R.string.toast_root_failed),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            refresh()
+                        }
+                    }
+                    2 -> btnShizuku.performClick()
+                }
+            }
+            .show()
+    }
+
+    private fun confirmDirectOn() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.direct_on_title)
+            .setMessage(R.string.direct_on_text)
+            .setPositiveButton(R.string.direct_on_confirm) { _, _ -> doGrantDirect() }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
     private fun confirmDirectOff() {
         android.app.AlertDialog.Builder(this)
             .setTitle(R.string.direct_off_title)
@@ -442,21 +442,49 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun doRevokeDirect() {
+    private fun doGrantDirect() {
         when {
             ShizukuHelper.running() && ShizukuHelper.permitted() ->
-                ShizukuHelper.revokeDirectSwitch(this) { ok ->
+                ShizukuHelper.grantSelf(this) { ok ->
                     runOnUiThread {
                         Toast.makeText(
                             this,
-                            getString(
-                                if (ok) R.string.toast_direct_off else R.string.toast_revoke_failed
-                            ),
+                            getString(if (ok) R.string.toast_shizuku_granted else R.string.toast_shizuku_failed),
                             Toast.LENGTH_SHORT
                         ).show()
                         refresh()
                     }
                 }
+            else -> {
+                val ok = RootHelper.grantSelf(this)
+                if (ok) {
+                    Toast.makeText(this, R.string.toast_root_granted, Toast.LENGTH_SHORT).show()
+                    refresh()
+                } else {
+                    showAdbCommand(
+                        R.string.adb_guide_title,
+                        "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun doRevokeDirect() {
+        when {
+            ShizukuHelper.running() && ShizukuHelper.permitted() ->
+            ShizukuHelper.revokeDirectSwitch(this) { ok ->
+                runOnUiThread {
+                    Toast.makeText(
+                        this,
+                        getString(
+                            if (ok) R.string.toast_direct_off else R.string.toast_revoke_failed
+                        ),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    refresh()
+                }
+            }
             else -> {
                 val ok = RootHelper.revokeSelf(this)
                 if (ok) {

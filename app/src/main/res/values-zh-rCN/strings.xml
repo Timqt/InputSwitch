@@ -77,4 +77,10 @@
     <string name="notif_channel_name">输入法切换</string>
     <string name="notif_current">当前：%1$s</string>
     <string name="notif_action_picker">其他…</string>
+    <string name="more_adb">ADB 授权（引导）</string>
+    <string name="more_shizuku">Shizuku 授权</string>
+    <string name="direct_on_title">开启一键直切</string>
+    <string name="direct_on_text">将授予 WRITE_SECURE_SETTINGS 权限（走 Shizuku、Root 或下方 ADB 命令），所有入口即可一键切换。</string>
+    <string name="direct_on_confirm">开启并授权</string>
+
 </resources>

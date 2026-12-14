@@ -78,4 +78,11 @@
     <string name="notif_channel_name">Input method switcher</string>
     <string name="notif_current">Current: %1$s</string>
     <string name="notif_action_picker">Other…</string>
+    <string name="more">More</string>
+    <string name="more_adb">ADB grant (guide)</string>
+    <string name="more_shizuku">Shizuku authorization</string>
+    <string name="direct_on_title">Turn on direct switching</string>
+    <string name="direct_on_text">This grants WRITE_SECURE_SETTINGS (via Shizuku, Root, or the ADB command below) so every entry point switches in one tap.</string>
+    <string name="direct_on_confirm">Turn on &amp; grant</string>
+
 </resources>
