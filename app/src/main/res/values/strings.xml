@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">InputSwitch</string>
+    <string name="app_name" translatable="false">InputSwitch</string>
     <string name="tile_label">Keyboard</string>
     <string name="unknown">Unknown</string>
 
-    <string name="mode_direct">Direct switching is on — one tap, no dialogs.</string>
-    <string name="mode_fallback">Direct switching is off — every switch opens the system picker.</string>
     <string name="mode_on">Direct switch on</string>
     <string name="mode_off">Direct switch off</string>
 
@@ -43,10 +41,7 @@
     <string name="perm_notif_title">Notifications</string>
     <string name="status_ok">granted</string>
     <string name="status_no">not granted</string>
-    <string name="guide">Guide</string>
-    <string name="allow">Allow</string>
 
-    <string name="tap_to_switch">Tap a keyboard to switch to it</string>
     <string name="current_tag">current</string>
 
     <string name="sw_floating">Floating bubble</string>
@@ -85,4 +80,5 @@
     <string name="direct_on_text">This grants WRITE_SECURE_SETTINGS (via Shizuku, Root, or the ADB command below) so every entry point switches in one tap.</string>
     <string name="direct_on_confirm">Turn on &amp; grant</string>
 
+    <string name="panel_title">Switch keyboard</string>
 </resources>

@@ -86,18 +86,17 @@ class FloatingService : Service() {
     // ---- Floating bubble -------------------------------------------------
 
     private fun bubbleSizePx(): Int = (46 * resources.displayMetrics.density).toInt()
-    private fun barWidthPx(): Int = (64 * resources.displayMetrics.density).toInt()
-    private fun barHeightPx(): Int = (44 * resources.displayMetrics.density).toInt()
+    private fun barWidthPx(): Int = (54 * resources.displayMetrics.density).toInt()
+    private fun barHeightPx(): Int = (46 * resources.displayMetrics.density).toInt()
 
-    /** Docked bar hides ~62% off-screen, leaving a small grab sliver. */
+    /** Docked keycap hides 28dp off-screen, leaving a small grab sliver. */
     private fun dockedBarX(side: Int): Int {
-        val hidden = (barWidthPx() * DOCK_HIDDEN_FRACTION).toInt()
+        val hidden = (28 * resources.displayMetrics.density).toInt()
         return if (side == SIDE_LEFT) -hidden
         else resources.displayMetrics.widthPixels - barWidthPx() + hidden
     }
 
     private fun applyDockedLook(view: View, side: Int) {
-        view.setBackgroundResource(R.drawable.bg_dock_bar)
         val params = view.layoutParams as WindowManager.LayoutParams
         params.width = barWidthPx()
         params.height = barHeightPx()
@@ -121,10 +120,12 @@ class FloatingService : Service() {
         if (!Settings.canDrawOverlays(this)) return
 
         val view = ImageView(this).apply {
-            setImageResource(R.drawable.ic_bubble)
+            setImageResource(R.drawable.ic_swap)
+            setColorFilter(getColor(R.color.fg))
             setBackgroundResource(R.drawable.bg_bubble)
-            val pad = (12 * resources.displayMetrics.density).toInt()
-            setPadding(pad, pad, pad, pad)
+            // Bottom padding leaves room for the keycap's 4dp shadow.
+            setPadding((11 * resources.displayMetrics.density).toInt(), (9 * resources.displayMetrics.density).toInt(),
+                (11 * resources.displayMetrics.density).toInt(), (13 * resources.displayMetrics.density).toInt())
         }
         val params = WindowManager.LayoutParams(
             bubbleSizePx(),
@@ -146,7 +147,6 @@ class FloatingService : Service() {
             dockSide = Prefs.bubbleSide(this)
             params.width = barWidthPx()
             params.height = barHeightPx()
-            view.setBackgroundResource(R.drawable.bg_dock_bar)
             params.x = dockedBarX(dockSide)
         }
 
@@ -229,44 +229,54 @@ class FloatingService : Service() {
 
         val density = resources.displayMetrics.density
         val context = this
+        val pad = { dp: Int -> (dp * density).toInt() }
+
         val box = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.bg_panel)
-            val pad = (6 * density).toInt()
-            setPadding(pad, pad, pad, pad)
+            setPadding(pad(12), pad(12), pad(12), pad(12))
         }
+
+        box.addView(TextView(context).apply {
+            text = getString(R.string.panel_title)
+            setTextColor(context.getColor(R.color.muted))
+            textSize = 12f
+            letterSpacing = 0.1f
+            setPadding(pad(4), pad(2), pad(4), pad(10))
+        })
 
         val imes = ImeSwitcher.enabledImes(context)
         for (ime in imes) {
+            val ink = context.getColor(if (ime.isCurrent) R.color.accent_ink else R.color.fg)
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                val pad = (10 * density).toInt()
-                setPadding(pad, pad, pad, pad)
-                setBackgroundResource(R.drawable.bg_panel_row)
+                setBackgroundResource(
+                    if (ime.isCurrent) R.drawable.bg_panel_row_accent else R.drawable.bg_panel_row_ripple
+                )
+                setPadding(pad(14), pad(13), pad(14), pad(17))
+                minimumHeight = pad(48)
                 addView(ImageView(context).apply {
                     ime.icon?.let { setImageDrawable(it) }
-                    setBackgroundResource(R.drawable.bg_icon_tile)
-                    setPadding((6 * density).toInt(), (6 * density).toInt(), (6 * density).toInt(), (6 * density).toInt())
-                    layoutParams = LinearLayout.LayoutParams((30 * density).toInt(), (30 * density).toInt())
+                    imageAlpha = if (ime.isCurrent) 178 else 255
+                    layoutParams = LinearLayout.LayoutParams(pad(30), pad(30)).apply { marginEnd = pad(12) }
                 })
                 addView(TextView(context).apply {
                     text = ime.label
-                    setTextColor(context.getColor(R.color.text_main))
+                    setTextColor(ink)
                     textSize = 15f
+                    isSingleLine = true
+                    typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                     layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { marginStart = (12 * density).toInt() }
+                        LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { weight = 1f }
                 })
                 if (ime.isCurrent) {
                     addView(TextView(context).apply {
-                        text = "✓"
-                        setTextColor(context.getColor(R.color.brand))
-                        textSize = 15f
-                        typeface = android.graphics.Typeface.DEFAULT_BOLD
-                        layoutParams = LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-                        ).apply { marginStart = (8 * density).toInt() }
+                        text = getString(R.string.current_tag)
+                        setTextColor(ink)
+                        textSize = 12f
+                        letterSpacing = 0.08f
                     })
                 }
                 setOnClickListener {
@@ -281,16 +291,17 @@ class FloatingService : Service() {
                     hidePanel()
                 }
             }
-            box.addView(row)
+            box.addView(row, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = pad(10) })
         }
 
         if (!ImeSwitcher.canDirectSwitch(context)) {
             box.addView(TextView(context).apply {
                 text = getString(R.string.panel_picker_row)
-                setTextColor(context.getColor(R.color.text_sub))
-                textSize = 14f
-                val pad = (12 * density).toInt()
-                setPadding(pad, pad, pad, pad)
+                setTextColor(context.getColor(R.color.muted))
+                textSize = 13f
+                setPadding(pad(14), pad(8), pad(14), pad(8))
                 setOnClickListener {
                     // Picker can't open from an overlay window; use the app front door.
                     context.startActivity(
@@ -303,24 +314,42 @@ class FloatingService : Service() {
             })
         }
 
+        val scrollable = imes.size > 5
         val content: View =
-            if (imes.size > 5) {
-                ScrollView(context).apply { addView(box) }
-            } else {
-                box
-            }
+            if (scrollable) ScrollView(context).apply { addView(box) } else box
+
+        // Measure, then place the panel beside the bubble rather than dead center.
+        val minWidth = pad(284)
+        content.measure(
+            View.MeasureSpec.makeMeasureSpec(minWidth, View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val pw = maxOf(content.measuredWidth, minWidth)
+        val ph = content.measuredHeight
+        val screenW = resources.displayMetrics.widthPixels
+        val screenH = resources.displayMetrics.heightPixels
+        val bp = bubble?.layoutParams as? WindowManager.LayoutParams
 
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            pw,
+            if (scrollable) minOf(ph, pad(420)) else WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.CENTER
-            width = maxOf((220 * density).toInt(), content.measuredWidth)
+            gravity = Gravity.TOP or Gravity.START
+            if (bp != null) {
+                val onLeft = bp.x + bp.width / 2 < screenW / 2
+                x = if (onLeft) bp.x + bp.width + pad(12) else bp.x - pad(12) - pw
+                y = bp.y + bp.height / 2 - ph / 2
+            } else {
+                x = (screenW - pw) / 2
+                y = (screenH - ph) / 2
+            }
+            x = x.coerceIn(pad(8), maxOf(pad(8), screenW - pw - pad(8)))
+            y = y.coerceIn(pad(8), maxOf(pad(8), screenH - ph - pad(8)))
         }
 
         content.setOnTouchListener { _, event ->
@@ -361,7 +390,6 @@ class FloatingService : Service() {
 
         const val SIDE_LEFT = 0
         const val SIDE_RIGHT = 1
-        private const val DOCK_HIDDEN_FRACTION = 0.58f
 
         fun buildNotification(context: Context): Notification {
             val switchIntent = { id: String, code: Int ->

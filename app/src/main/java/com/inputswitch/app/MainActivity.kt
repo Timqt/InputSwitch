@@ -13,7 +13,9 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
-import android.widget.Button
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -22,20 +24,25 @@ import rikka.shizuku.Shizuku
 
 class MainActivity : Activity() {
 
+    private lateinit var cardUpdate: LinearLayout
+    private lateinit var textUpdate: TextView
     private lateinit var pillMode: TextView
-    private lateinit var pillDirect: TextView
-    private lateinit var swDirect: android.widget.Switch
-    private lateinit var pillShizuku: TextView
-    private lateinit var btnShizuku: Button
-    private lateinit var pillOverlay: TextView
-    private lateinit var pillNotif: TextView
-    private lateinit var btnMore: Button
+    private lateinit var btnMore: TextView
     private lateinit var imeContainer: LinearLayout
     private lateinit var swFloating: android.widget.Switch
     private lateinit var swNotification: android.widget.Switch
-    private lateinit var cardUpdate: LinearLayout
-    private lateinit var textUpdate: TextView
     private lateinit var textCheckUpdate: TextView
+
+    // Permission keycaps (built in code, 2x2 grid)
+    private lateinit var directCard: PermCard
+    private lateinit var swDirect: android.widget.Switch
+    private lateinit var shizukuCard: PermCard
+    private lateinit var btnShizuku: TextView
+    private lateinit var overlayCard: PermCard
+    private lateinit var notifCard: PermCard
+
+    /** One permission keycap: status LED + text, optional action view at top-right. */
+    private class PermCard(val root: FrameLayout, val dot: View, val status: TextView)
 
     /** Guards against onCheckedChanged firing while we sync UI state in onResume. */
     private var syncing = false
@@ -46,51 +53,28 @@ class MainActivity : Activity() {
     /** Set when launched with EXTRA_SHOW_PICKER; consumed once the window has focus. */
     private var pendingPicker = false
 
+    private fun p(dp: Int): Int = (dp * resources.displayMetrics.density).toInt()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        cardUpdate = findViewById(R.id.card_update)
+        textUpdate = findViewById(R.id.text_update)
         pillMode = findViewById(R.id.pill_mode)
-        pillDirect = findViewById(R.id.pill_direct)
-        swDirect = findViewById(R.id.sw_direct)
-        pillShizuku = findViewById(R.id.pill_shizuku)
-        btnShizuku = findViewById(R.id.btn_shizuku)
-        pillOverlay = findViewById(R.id.pill_overlay)
-        pillNotif = findViewById(R.id.pill_notif)
         btnMore = findViewById(R.id.btn_more)
         imeContainer = findViewById(R.id.ime_container)
         swFloating = findViewById(R.id.sw_floating)
         swNotification = findViewById(R.id.sw_notification)
-        cardUpdate = findViewById(R.id.card_update)
-        textUpdate = findViewById(R.id.text_update)
         textCheckUpdate = findViewById(R.id.text_check_update)
 
-        findViewById<LinearLayout>(R.id.row_overlay).setOnClickListener {
-            startActivity(
-                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
-            )
-        }
-        findViewById<LinearLayout>(R.id.row_notif_perm).setOnClickListener {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
-            }
-        }
+        buildPermCards()
 
+        cardUpdate.setOnClickListener {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UpdateChecker.latestReleasePage())))
+        }
+        textCheckUpdate.setOnClickListener { checkNow(auto = false) }
         btnMore.setOnClickListener { showMoreMenu() }
-
-        swDirect.setOnCheckedChangeListener { _, checked ->
-            if (syncing) return@setOnCheckedChangeListener
-            if (checked) confirmDirectOn() else confirmDirectOff()
-        }
-
-        btnShizuku.setOnClickListener {
-            when {
-                !ShizukuHelper.installed(this) -> ShizukuHelper.openDownloadPage(this)
-                !ShizukuHelper.running() -> showShizukuStartGuide()
-                !ShizukuHelper.permitted() -> ShizukuHelper.requestPermission(this)
-                else -> tryGrantViaShizuku()
-            }
-        }
 
         // Shizuku binder may appear/authorize while we're open; keep in sync.
         Shizuku.addBinderReceivedListenerSticky { runOnUiThread { refresh() } }
@@ -107,9 +91,7 @@ class MainActivity : Activity() {
             if (syncing) return@setOnCheckedChangeListener
             if (checked && !Settings.canDrawOverlays(this)) {
                 syncing = true; swFloating.isChecked = false; syncing = false
-                startActivity(
-                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
-                )
+                openOverlaySettings()
                 return@setOnCheckedChangeListener
             }
             Prefs.setFloating(this, checked)
@@ -123,21 +105,146 @@ class MainActivity : Activity() {
                 !notificationPermissionGranted()
             ) {
                 syncing = true; swNotification.isChecked = false; syncing = false
-                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+                requestNotifications()
                 return@setOnCheckedChangeListener
             }
             Prefs.setNotification(this, checked)
             FloatingService.start(this)
             sendAction(FloatingService.ACTION_SET_NOTIFICATION, checked)
         }
-
-        findViewById<LinearLayout>(R.id.card_update).setOnClickListener {
-            startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(UpdateChecker.latestReleasePage()))
-            )
-        }
-        textCheckUpdate.setOnClickListener { checkNow(auto = false) }
     }
+
+    // ---- Permission keycaps ------------------------------------------------
+
+    private fun buildPermCards() {
+        val grid = findViewById<GridLayout>(R.id.perm_grid)
+
+        swDirect = keycapSwitch()
+        directCard = permCard(R.drawable.ic_key, R.string.perm_secure_title, swDirect)
+        directCard.root.setOnClickListener { swDirect.performClick() }
+        swDirect.setOnCheckedChangeListener { _, checked ->
+            if (syncing) return@setOnCheckedChangeListener
+            if (checked) confirmDirectOn() else confirmDirectOff()
+        }
+
+        btnShizuku = keycapButton()
+        btnShizuku.setOnClickListener { shizukuAction() }
+        shizukuCard = permCard(R.drawable.ic_diamond, R.string.perm_shizuku_title, btnShizuku)
+        shizukuCard.root.setOnClickListener { shizukuAction() }
+
+        overlayCard = permCard(R.drawable.ic_layers, R.string.perm_overlay_title, null)
+        overlayCard.root.setOnClickListener { openOverlaySettings() }
+
+        notifCard = permCard(R.drawable.ic_bell, R.string.perm_notif_title, null)
+        notifCard.root.setOnClickListener { requestNotifications() }
+
+        listOf(directCard, shizukuCard, overlayCard, notifCard).forEachIndexed { i, card ->
+            val lp = GridLayout.LayoutParams(GridLayout.spec(i / 2, 1f), GridLayout.spec(i % 2, 1f))
+            lp.width = 0
+            lp.height = GridLayout.LayoutParams.WRAP_CONTENT
+            lp.leftMargin = if (i % 2 == 1) p(12) else 0
+            lp.topMargin = if (i / 2 == 1) p(12) else 0
+            grid.addView(card.root, lp)
+        }
+    }
+
+    private fun permCard(iconRes: Int, titleRes: Int, action: View?): PermCard {
+        val dot = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(p(16), p(16)).apply { marginEnd = p(6) }
+        }
+        val status = TextView(this).apply {
+            textSize = 12f
+            letterSpacing = 0.02f
+        }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(p(14), p(12), p(14), p(16))
+            addView(ImageView(context).apply {
+                setImageResource(iconRes)
+                setColorFilter(getColor(R.color.fg))
+                layoutParams = LinearLayout.LayoutParams(p(20), p(20))
+            })
+            addView(TextView(context).apply {
+                setText(titleRes)
+                textSize = 14f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(getColor(R.color.fg))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = p(6) }
+            })
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = p(6) }
+                addView(dot)
+                addView(status)
+            })
+        }
+        val root = FrameLayout(this).apply {
+            setBackgroundResource(R.drawable.bg_keycap_ripple)
+            isClickable = true
+            isFocusable = true
+            minimumHeight = p(88)
+            addView(column)
+            if (action != null) {
+                addView(action, FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP or Gravity.END
+                ).apply {
+                    topMargin = p(8)
+                    marginEnd = p(8)
+                })
+            }
+        }
+        return PermCard(root, dot, status)
+    }
+
+    private fun keycapSwitch(): android.widget.Switch = android.widget.Switch(this).apply {
+        trackDrawable = getDrawable(R.drawable.sw_track)
+        thumbDrawable = getDrawable(R.drawable.sw_thumb)
+        switchMinWidth = 0
+        switchPadding = 0
+        isChecked = false
+    }
+
+    private fun keycapButton(): TextView = TextView(this).apply {
+        setBackgroundResource(R.drawable.bg_keycap_small_ripple)
+        setTextColor(getColor(R.color.fg))
+        textSize = 12f
+        setPadding(p(10), p(6), p(10), p(9))
+    }
+
+    private fun setStatus(card: PermCard, ok: Boolean) {
+        card.dot.setBackgroundResource(if (ok) R.drawable.dot_ok else R.drawable.dot_muted)
+        card.status.setText(if (ok) R.string.status_ok else R.string.status_no)
+        card.status.setTextColor(getColor(if (ok) R.color.ok else R.color.muted))
+    }
+
+    private fun shizukuAction() {
+        when {
+            !ShizukuHelper.installed(this) -> ShizukuHelper.openDownloadPage(this)
+            !ShizukuHelper.running() -> showShizukuStartGuide()
+            !ShizukuHelper.permitted() -> ShizukuHelper.requestPermission(this)
+            !ImeSwitcher.canDirectSwitch(this) -> tryGrantViaShizuku()
+        }
+    }
+
+    private fun openOverlaySettings() {
+        startActivity(
+            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+        )
+    }
+
+    private fun requestNotifications() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+    }
+
+    // ---- Lifecycle ---------------------------------------------------------
 
     override fun onResume() {
         super.onResume()
@@ -201,66 +308,45 @@ class MainActivity : Activity() {
         )
     }
 
-    private fun setPill(pill: TextView, ok: Boolean) {
-        pill.setText(if (ok) R.string.status_ok else R.string.status_no)
-        pill.setBackgroundResource(if (ok) R.drawable.bg_pill_ok else R.drawable.bg_pill_warn)
-        pill.setTextColor(getColor(if (ok) R.color.pill_ok_text else R.color.pill_warn_text))
-    }
-
-    private fun setPillText(pill: TextView, text: String, ok: Boolean) {
-        pill.text = text
-        pill.setBackgroundResource(if (ok) R.drawable.bg_pill_ok else R.drawable.bg_pill_warn)
-        pill.setTextColor(getColor(if (ok) R.color.pill_ok_text else R.color.pill_warn_text))
-    }
-
     private fun refresh() {
         syncing = true
 
         val direct = ImeSwitcher.canDirectSwitch(this)
 
         pillMode.setText(if (direct) R.string.mode_on else R.string.mode_off)
-        setPill(pillDirect, direct)
+        setStatus(directCard, direct)
         swDirect.isChecked = direct
-        swDirect.visibility = if (direct) android.widget.Switch.VISIBLE else android.widget.Switch.GONE
 
-        // Hide the Shizuku row when it's ready and already authorized: showing
-        // it there would only be noise (authorization is handled by the menu).
-        val shizukuUsable = ShizukuHelper.installed(this) && ShizukuHelper.running()
-        val shizukuVisible = !direct || !shizukuUsable || !ShizukuHelper.permitted()
-        findViewById<LinearLayout>(R.id.row_shizuku).visibility =
-            if (shizukuVisible) LinearLayout.VISIBLE else LinearLayout.GONE
-        findViewById<android.view.View>(R.id.divider_shizuku).visibility =
-            if (shizukuVisible) android.view.View.VISIBLE else android.view.View.GONE
-        if (shizukuVisible) {
-            val shizukuReady = shizukuUsable && ShizukuHelper.permitted()
-            setPillText(
-                pillShizuku,
-                when {
-                    !ShizukuHelper.installed(this) -> getString(R.string.shizuku_not_installed)
-                    !ShizukuHelper.running() -> getString(R.string.shizuku_not_running)
-                    !ShizukuHelper.permitted() -> getString(R.string.shizuku_not_granted)
-                    else -> getString(R.string.shizuku_ready)
-                },
-                shizukuReady
-            )
-            btnShizuku.setText(
-                when {
-                    !ShizukuHelper.installed(this) -> R.string.shizuku_install
-                    !ShizukuHelper.running() -> R.string.shizuku_how_to_start
-                    !ShizukuHelper.permitted() -> R.string.shizuku_authorize
-                    else -> R.string.shizuku_grant
-                }
-            )
-        }
+        val installed = ShizukuHelper.installed(this)
+        val running = installed && ShizukuHelper.running()
+        val permitted = running && ShizukuHelper.permitted()
+        val shizukuReady = permitted
+        shizukuCard.dot.setBackgroundResource(if (shizukuReady) R.drawable.dot_ok else R.drawable.dot_muted)
+        shizukuCard.status.setText(
+            when {
+                !installed -> R.string.shizuku_not_installed
+                !running -> R.string.shizuku_not_running
+                !permitted -> R.string.shizuku_not_granted
+                else -> R.string.shizuku_ready
+            }
+        )
+        shizukuCard.status.setTextColor(getColor(if (shizukuReady) R.color.ok else R.color.muted))
+        btnShizuku.setText(
+            when {
+                !installed -> R.string.shizuku_install
+                !running -> R.string.shizuku_how_to_start
+                !permitted -> R.string.shizuku_authorize
+                else -> R.string.shizuku_grant
+            }
+        )
+        // Nothing to do once Shizuku is ready and direct switching is on.
+        btnShizuku.visibility = if (permitted && direct) View.GONE else View.VISIBLE
 
-        setPill(pillOverlay, Settings.canDrawOverlays(this))
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            findViewById<LinearLayout>(R.id.row_notif_perm).visibility = LinearLayout.VISIBLE
-            setPill(pillNotif, notificationPermissionGranted())
-        } else {
-            findViewById<LinearLayout>(R.id.row_notif_perm).visibility = LinearLayout.GONE
-        }
+        setStatus(overlayCard, Settings.canDrawOverlays(this))
+        setStatus(
+            notifCard,
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || notificationPermissionGranted()
+        )
 
         swFloating.isChecked = Prefs.floatingEnabled(this) && Settings.canDrawOverlays(this)
         swNotification.isChecked =
@@ -278,48 +364,42 @@ class MainActivity : Activity() {
 
     private fun buildImeList() {
         imeContainer.removeAllViews()
-        val density = resources.displayMetrics.density
         val activity = this@MainActivity
 
         for (ime in ImeSwitcher.enabledImes(this)) {
+            val ink = getColor(if (ime.isCurrent) R.color.accent_ink else R.color.fg)
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding((10 * density).toInt(), (10 * density).toInt(), (10 * density).toInt(), (10 * density).toInt())
-                if (ime.isCurrent) setBackgroundResource(R.drawable.bg_row_current)
-                minimumHeight = (52 * density).toInt()
+                setBackgroundResource(
+                    if (ime.isCurrent) R.drawable.bg_keycap_accent_ripple else R.drawable.bg_keycap_ripple
+                )
+                setPadding(p(14), p(13), p(14), p(17))
+                minimumHeight = p(52)
 
                 addView(ImageView(context).apply {
                     ime.icon?.let { setImageDrawable(it) }
-                    setBackgroundResource(R.drawable.bg_icon_tile)
-                    setPadding((7 * density).toInt(), (7 * density).toInt(), (7 * density).toInt(), (7 * density).toInt())
-                    layoutParams = LinearLayout.LayoutParams((34 * density).toInt(), (34 * density).toInt())
+                    imageAlpha = if (ime.isCurrent) 178 else 255
+                    layoutParams = LinearLayout.LayoutParams(p(30), p(30)).apply { marginEnd = p(12) }
                 })
 
                 addView(TextView(context).apply {
                     text = ime.label
                     textSize = 15f
                     isSingleLine = true
-                    setTextColor(getColor(R.color.text_main))
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(ink)
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        marginStart = (12 * density).toInt()
-                        weight = 1f
-                    }
+                    ).apply { weight = 1f }
                 })
 
                 if (ime.isCurrent) {
                     addView(TextView(context).apply {
                         text = getString(R.string.current_tag)
                         textSize = 12f
-                        typeface = Typeface.DEFAULT_BOLD
-                        setBackgroundResource(R.drawable.bg_pill_accent)
-                        setTextColor(getColor(R.color.brand))
-                        setPadding(
-                            (10 * density).toInt(), (3 * density).toInt(),
-                            (10 * density).toInt(), (3 * density).toInt()
-                        )
+                        letterSpacing = 0.08f
+                        setTextColor(ink)
                     })
                 }
 
@@ -334,9 +414,13 @@ class MainActivity : Activity() {
                     refresh()
                 }
             }
-            imeContainer.addView(row)
+            imeContainer.addView(row, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = p(10) })
         }
     }
+
+    // ---- Updates -----------------------------------------------------------
 
     private fun checkNow(auto: Boolean) {
         if (checking) return
@@ -354,10 +438,10 @@ class MainActivity : Activity() {
                     }
                     UpdateChecker.isNewer(tag, current) -> {
                         textUpdate.text = getString(R.string.update_available, tag.removePrefix("v"))
-                        cardUpdate.visibility = LinearLayout.VISIBLE
+                        cardUpdate.visibility = View.VISIBLE
                     }
                     else -> {
-                        cardUpdate.visibility = LinearLayout.GONE
+                        cardUpdate.visibility = View.GONE
                         if (!auto) Toast.makeText(this, R.string.update_latest, Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -370,6 +454,8 @@ class MainActivity : Activity() {
     } catch (_: Exception) {
         ""
     }
+
+    // ---- Grant / revoke flows ----------------------------------------------
 
     private fun tryGrantViaShizuku() {
         ShizukuHelper.grantSelf(this) { ok ->
@@ -418,7 +504,7 @@ class MainActivity : Activity() {
                             refresh()
                         }
                     }
-                    2 -> btnShizuku.performClick()
+                    2 -> shizukuAction()
                 }
             }
             .show()
@@ -473,18 +559,18 @@ class MainActivity : Activity() {
     private fun doRevokeDirect() {
         when {
             ShizukuHelper.running() && ShizukuHelper.permitted() ->
-            ShizukuHelper.revokeDirectSwitch(this) { ok ->
-                runOnUiThread {
-                    Toast.makeText(
-                        this,
-                        getString(
-                            if (ok) R.string.toast_direct_off else R.string.toast_revoke_failed
-                        ),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    refresh()
+                ShizukuHelper.revokeDirectSwitch(this) { ok ->
+                    runOnUiThread {
+                        Toast.makeText(
+                            this,
+                            getString(
+                                if (ok) R.string.toast_direct_off else R.string.toast_revoke_failed
+                            ),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        refresh()
+                    }
                 }
-            }
             else -> {
                 val ok = RootHelper.revokeSelf(this)
                 if (ok) {

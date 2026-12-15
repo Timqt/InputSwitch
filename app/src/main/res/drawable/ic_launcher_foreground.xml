@@ -10,7 +10,7 @@
         android:scaleX="3"
         android:scaleY="3">
         <path
-            android:fillColor="#FFFFFF"
+            android:fillColor="#2A2722"
             android:fillType="evenOdd"
             android:pathData="M3,5.5 H21 A2.5,2.5 0 0 1 23.5,8 V16 A2.5,2.5 0 0 1 21,18.5 H3 A2.5,2.5 0 0 1 0.5,16 V8 A2.5,2.5 0 0 1 3,5.5 Z
                 M3.2,8.5 h1.6 v1.6 h-1.6 Z M5.6,8.5 h1.6 v1.6 h-1.6 Z M8,8.5 h1.6 v1.6 h-1.6 Z M10.4,8.5 h1.6 v1.6 h-1.6 Z

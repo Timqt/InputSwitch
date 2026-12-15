@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status LED with a soft ring -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <size android:width="16dp" android:height="16dp" />
+            <solid android:color="@color/ok_soft" />
+        </shape>
+    </item>
+    <item android:left="4.5dp" android:top="4.5dp" android:right="4.5dp" android:bottom="4.5dp">
+        <shape android:shape="oval">
+            <solid android:color="@color/ok" />
+        </shape>
+    </item>
+</layer-list>

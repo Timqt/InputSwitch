@@ -1,31 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Brand (violet, Material-You-ish) -->
-    <color name="brand">#6750A4</color>
-    <color name="brand_deep">#4A3B96</color>
-    <color name="brand_soft">#E9E2FA</color>
-
-    <!-- Surfaces & text (light) -->
-    <color name="bg">#F5F4FA</color>
-    <color name="card">#FFFFFF</color>
-    <color name="card_ripple">#EFEAFB</color>
-    <color name="divider">#EBE8F2</color>
-    <color name="text_main">#1B1B21</color>
-    <color name="text_sub">#6E6B7B</color>
-
-    <!-- Status pills (light) -->
-    <color name="pill_ok_text">#146C2E</color>
-    <color name="pill_ok_bg">#DFF2E2</color>
-    <color name="pill_warn_text">#8A5A00</color>
-    <color name="pill_warn_bg">#FFF0D2</color>
-
-    <!-- Overlay surfaces (light) -->
-    <color name="panel_bg">#F2FFFFFF</color>
-    <color name="panel_row">#12000000</color>
-
-    <!-- Gradient header (light) -->
-    <color name="header_text">#FFFFFF</color>
-    <color name="header_sub">#DAD3F0</color>
-
-    <color name="launcher_bg">#6750A4</color>
+    <!-- Keycap theme (light): warm paper, ink text, amber accent -->
+    <color name="bg">#F3EEE3</color>
+    <color name="fg">#2A2722</color>
+    <color name="muted">#6B6455</color>
+    <color name="hair">#E2D9C6</color>
+    <color name="key">#FFFDF8</color>
+    <color name="key_sh">#D3C7AE</color>
+    <color name="key_press">#E2D9C6</color>
+    <color name="accent">#F5A524</color>
+    <color name="accent_ink">#2A2722</color>
+    <color name="accent_sh">#38000000</color>
+    <color name="ok">#2F7A4A</color>
+    <color name="ok_soft">#2E2F7A4A</color>
+    <color name="tile_bg">#EFE8DA</color>
+    <color name="launcher_bg">#F5A524</color>
 </resources>
