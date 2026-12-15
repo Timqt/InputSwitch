@@ -4,12 +4,12 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- monoline key -->
+    <!-- monoline key: bow circle + shaft with two teeth -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
         android:strokeWidth="1.7"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M12 10.5a4 4 0 1 0-3.9 5h.9M12 10.5L20 2.5M16 6.5l3 3M14 8.5l2 2" />
+        android:pathData="M8,11 a4,4 0 1,0 0,8 a4,4 0 1,0 0,-8 M11,12 L19,4 M16,7 l3,3 M14,9 l2,2" />
 </vector>
