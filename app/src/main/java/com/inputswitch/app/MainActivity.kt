@@ -91,6 +91,7 @@ class MainActivity : Activity() {
             if (syncing) return@setOnCheckedChangeListener
             if (checked && !Settings.canDrawOverlays(this)) {
                 syncing = true; swFloating.isChecked = false; syncing = false
+                Toast.makeText(this, R.string.toast_overlay_missing, Toast.LENGTH_LONG).show()
                 openOverlaySettings()
                 return@setOnCheckedChangeListener
             }

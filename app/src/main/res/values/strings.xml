@@ -81,4 +81,5 @@
     <string name="direct_on_confirm">Turn on &amp; grant</string>
 
     <string name="panel_title">Switch keyboard</string>
+    <string name="toast_overlay_missing">Overlay permission not granted — enable "Display over other apps" first</string>
 </resources>

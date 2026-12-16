@@ -53,15 +53,29 @@ class FloatingService : Service() {
         // FGS contract: must show a notification first, we may remove it later
         // when the user only wants the floating bubble.
         startForeground(NOTIFICATION_ID, buildNotification(this))
-        if (Prefs.floatingEnabled(this)) showBubble()
+        if (Prefs.floatingEnabled(this)) {
+            resetBubblePosition()
+            showBubble()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_SET_FLOATING -> {
-                if (intent.getBooleanExtra(EXTRA_SHOW, false)) showBubble() else hideBubble()
-                if (!intent.getBooleanExtra(EXTRA_SHOW, false) && !Prefs.notificationEnabled(this)) stopSelf()
+                val show = intent.getBooleanExtra(EXTRA_SHOW, false)
+                if (show) {
+                    // Every time the bubble is switched on it starts at the
+                    // default spot on the left edge, so it can never end up
+                    // off-screen from stale coordinates.
+                    resetBubblePosition()
+                    hideBubble()
+                    showBubble()
+                } else {
+                    hideBubble()
+                    if (!Prefs.notificationEnabled(this)) stopSelf()
+                }
             }
+            ACTION_SHOW_PANEL -> showPanel()
             ACTION_SET_NOTIFICATION -> {
                 if (intent.getBooleanExtra(EXTRA_SHOW, false)) {
                     startForeground(NOTIFICATION_ID, buildNotification(this))
@@ -78,7 +92,7 @@ class FloatingService : Service() {
     }
 
     override fun onDestroy() {
-        hidePanel()
+        hidePanel(closing = false)
         hideBubble()
         super.onDestroy()
     }
@@ -88,6 +102,19 @@ class FloatingService : Service() {
     private fun bubbleSizePx(): Int = (46 * resources.displayMetrics.density).toInt()
     private fun barWidthPx(): Int = (54 * resources.displayMetrics.density).toInt()
     private fun barHeightPx(): Int = (46 * resources.displayMetrics.density).toInt()
+
+    private fun statusBarHeight(): Int {
+        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (id > 0) resources.getDimensionPixelSize(id) else 0
+    }
+
+    /** Default spot: fully visible against the left edge, a bit above center. */
+    private fun resetBubblePosition() {
+        val margin = (12 * resources.displayMetrics.density).toInt()
+        val y = (resources.displayMetrics.heightPixels * 0.38).toInt()
+        Prefs.setBubblePos(this, margin, y)
+        Prefs.setBubbleDock(this, false, SIDE_LEFT)
+    }
 
     /** Docked keycap hides 28dp off-screen, leaving a small grab sliver. */
     private fun dockedBarX(side: Int): Int {
@@ -117,7 +144,11 @@ class FloatingService : Service() {
     @SuppressLint("ClickableViewAccessibility")
     private fun showBubble() {
         if (bubble != null) return
-        if (!Settings.canDrawOverlays(this)) return
+        if (!Settings.canDrawOverlays(this)) {
+            // Otherwise the toggle would silently do nothing.
+            Toast.makeText(this, R.string.toast_overlay_missing, Toast.LENGTH_LONG).show()
+            return
+        }
 
         val view = ImageView(this).apply {
             setImageResource(R.drawable.ic_swap)
@@ -127,6 +158,8 @@ class FloatingService : Service() {
             setPadding((11 * resources.displayMetrics.density).toInt(), (9 * resources.displayMetrics.density).toInt(),
                 (11 * resources.displayMetrics.density).toInt(), (13 * resources.displayMetrics.density).toInt())
         }
+        val screenW = resources.displayMetrics.widthPixels
+        val screenH = resources.displayMetrics.heightPixels
         val params = WindowManager.LayoutParams(
             bubbleSizePx(),
             bubbleSizePx(),
@@ -137,8 +170,11 @@ class FloatingService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = Prefs.bubbleX(this@FloatingService)
+            // Clamp so a stale position from another screen can never put the
+            // bubble out of reach.
+            x = Prefs.bubbleX(this@FloatingService).coerceIn(0, maxOf(0, screenW - bubbleSizePx()))
             y = Prefs.bubbleY(this@FloatingService)
+                .coerceIn(statusBarHeight(), maxOf(statusBarHeight(), screenH - bubbleSizePx()))
         }
         if (Prefs.bubbleDocked(this)) {
             // Restore docked geometry directly on the params (the view is not
@@ -224,7 +260,7 @@ class FloatingService : Service() {
     }
 
     private fun showPanel() {
-        hidePanel()
+        hidePanel(closing = false)
         if (!Settings.canDrawOverlays(this)) return
 
         val density = resources.displayMetrics.density
@@ -366,9 +402,11 @@ class FloatingService : Service() {
         }
     }
 
-    private fun hidePanel() {
+    private fun hidePanel(closing: Boolean = true) {
         panel?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         panel = null
+        // A panel opened from the notification must not keep the service alive.
+        if (closing && !Prefs.floatingEnabled(this) && !Prefs.notificationEnabled(this)) stopSelf()
     }
 
     private fun refreshNotification() {
@@ -384,6 +422,7 @@ class FloatingService : Service() {
         const val NOTIFICATION_ID = 1001
         const val CHANNEL_ID = "switcher"
         const val ACTION_SET_FLOATING = "com.inputswitch.app.action.SET_FLOATING"
+        const val ACTION_SHOW_PANEL = "com.inputswitch.app.action.SHOW_PANEL"
         const val ACTION_SET_NOTIFICATION = "com.inputswitch.app.action.SET_NOTIFICATION"
         const val ACTION_REFRESH = "com.inputswitch.app.action.REFRESH"
         const val EXTRA_SHOW = "show"
@@ -392,19 +431,34 @@ class FloatingService : Service() {
         const val SIDE_RIGHT = 1
 
         fun buildNotification(context: Context): Notification {
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            // Authorized: a broadcast switches instantly. Otherwise the buttons
+            // open an invisible activity that closes the shade and pops the
+            // floating panel, so the tap never lands the user in the app.
+            val direct = ImeSwitcher.canDirectSwitch(context)
             val switchIntent = { id: String, code: Int ->
-                PendingIntent.getBroadcast(
-                    context, code,
-                    Intent(context, SwitchReceiver::class.java)
-                        .setAction(SwitchReceiver.ACTION_SWITCH)
-                        .putExtra(SwitchReceiver.EXTRA_IME_ID, id),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
+                if (direct) {
+                    PendingIntent.getBroadcast(
+                        context, code,
+                        Intent(context, SwitchReceiver::class.java)
+                            .setAction(SwitchReceiver.ACTION_SWITCH)
+                            .putExtra(SwitchReceiver.EXTRA_IME_ID, id),
+                        flags
+                    )
+                } else {
+                    PendingIntent.getActivity(
+                        context, code,
+                        Intent(context, SwitchPanelActivity::class.java)
+                            .setAction(SwitchReceiver.ACTION_SWITCH)
+                            .putExtra(SwitchReceiver.EXTRA_IME_ID, id),
+                        flags
+                    )
+                }
             }
-            val pickerIntent = PendingIntent.getBroadcast(
+            val pickerIntent = PendingIntent.getActivity(
                 context, 99,
-                Intent(context, SwitchReceiver::class.java).setAction(SwitchReceiver.ACTION_PICKER),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                Intent(context, SwitchPanelActivity::class.java).setAction(SwitchReceiver.ACTION_PICKER),
+                flags
             )
             val openApp = PendingIntent.getActivity(
                 context, 0,

@@ -45,6 +45,16 @@
             </intent-filter>
         </activity>
 
+        <!-- Invisible helper: closes the shade and shows the switcher panel -->
+        <activity
+            android:name=".SwitchPanelActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- Foreground service keeping the floating bubble and the switcher notification alive -->
         <service
             android:name=".FloatingService"

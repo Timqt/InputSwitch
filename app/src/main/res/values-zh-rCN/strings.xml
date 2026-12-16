@@ -80,4 +80,5 @@
     <string name="direct_on_confirm">开启并授权</string>
 
     <string name="panel_title">切换输入法</string>
+    <string name="toast_overlay_missing">未获得悬浮窗权限，请先开启「显示在其他应用上层」</string>
 </resources>
