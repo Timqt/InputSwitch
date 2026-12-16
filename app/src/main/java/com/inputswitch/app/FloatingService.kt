@@ -473,7 +473,7 @@ class FloatingService : Service() {
         const val SIDE_RIGHT = 1
 
         /** Idle time after a tap before the bubble tucks itself back to the edge. */
-        private const val AUTO_DOCK_DELAY_MS = 3000L
+        private const val AUTO_DOCK_DELAY_MS = 1000L
 
         fun buildNotification(context: Context): Notification {
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
