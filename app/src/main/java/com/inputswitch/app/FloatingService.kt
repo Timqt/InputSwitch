@@ -9,7 +9,9 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -40,6 +42,11 @@ class FloatingService : Service() {
 
     private var docked = false
     private var dockSide = SIDE_LEFT
+
+    // After a tap slides the bubble out, it tucks back to the edge when
+    // nothing is touched for AUTO_DOCK_DELAY_MS.
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var autoDock: Runnable? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -92,9 +99,47 @@ class FloatingService : Service() {
     }
 
     override fun onDestroy() {
+        cancelAutoDock()
         hidePanel(closing = false)
         hideBubble()
         super.onDestroy()
+    }
+
+    // ---- Auto dock ---------------------------------------------------------
+
+    private fun cancelAutoDock() {
+        autoDock?.let { mainHandler.removeCallbacks(it) }
+        autoDock = null
+    }
+
+    /** Any touch on the bubble or panel restarts the idle countdown. */
+    private fun onUserActivity() {
+        cancelAutoDock()
+        val view = bubble ?: return
+        if (docked) return
+        autoDock = Runnable {
+            val v = bubble ?: return@Runnable
+            if (docked) return@Runnable
+            if (panel != null) {
+                panel?.let { try { wm.removeView(it) } catch (_: Exception) {} }
+                panel = null
+            }
+            dockNearest(v)
+        }
+        mainHandler.postDelayed(autoDock!!, AUTO_DOCK_DELAY_MS)
+    }
+
+    private fun dockNearest(view: View) {
+        val params = view.layoutParams as WindowManager.LayoutParams
+        val side = if (params.x + view.width / 2f < resources.displayMetrics.widthPixels / 2f) {
+            SIDE_LEFT
+        } else {
+            SIDE_RIGHT
+        }
+        docked = true
+        dockSide = side
+        Prefs.setBubbleDock(this, true, side)
+        applyDockedLook(view, side)
     }
 
     // ---- Floating bubble -------------------------------------------------
@@ -195,6 +240,7 @@ class FloatingService : Service() {
         view.setOnTouchListener { v, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    cancelAutoDock()
                     wasDocked = docked
                     docked = false
                     downX = event.rawX; downY = event.rawY
@@ -216,13 +262,7 @@ class FloatingService : Service() {
                     if (moved) {
                         // Any drop docks: snap to the nearest edge and tuck
                         // most of the bar off-screen, leaving a small sliver.
-                        val side = if (params.x + v.width / 2f <
-                            resources.displayMetrics.widthPixels / 2f
-                        ) SIDE_LEFT else SIDE_RIGHT
-                        docked = true
-                        dockSide = side
-                        Prefs.setBubbleDock(this@FloatingService, true, side)
-                        applyDockedLook(v, side)
+                        dockNearest(v)
                     } else if (wasDocked) {
                         docked = false
                         Prefs.setBubbleDock(this@FloatingService, false, dockSide)
@@ -400,6 +440,7 @@ class FloatingService : Service() {
             panel = content
         } catch (_: Exception) {
         }
+        onUserActivity()
     }
 
     private fun hidePanel(closing: Boolean = true) {
@@ -407,6 +448,7 @@ class FloatingService : Service() {
         panel = null
         // A panel opened from the notification must not keep the service alive.
         if (closing && !Prefs.floatingEnabled(this) && !Prefs.notificationEnabled(this)) stopSelf()
+        if (closing) onUserActivity()
     }
 
     private fun refreshNotification() {
@@ -429,6 +471,9 @@ class FloatingService : Service() {
 
         const val SIDE_LEFT = 0
         const val SIDE_RIGHT = 1
+
+        /** Idle time after a tap before the bubble tucks itself back to the edge. */
+        private const val AUTO_DOCK_DELAY_MS = 3000L
 
         fun buildNotification(context: Context): Notification {
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
