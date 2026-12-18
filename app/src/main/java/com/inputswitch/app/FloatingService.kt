@@ -17,6 +17,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.util.Log
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.ImageView
@@ -51,11 +52,18 @@ class FloatingService : Service() {
 
     // The bubble only exists while an input method is actually active
     // (a keyboard is up), so it never hovers over idle screens.
+    private var lastImeStateLogged = true // first poll logs the initial state
+
     private val imeWatch = object : Runnable {
         override fun run() {
             if (Prefs.floatingEnabled(this@FloatingService)) {
-                if (isImeActive() && bubble == null) showBubble()
-                else if (!isImeActive() && bubble != null) {
+                val active = isImeActive()
+                if (active != lastImeStateLogged) {
+                    lastImeStateLogged = active
+                    Log.i(TAG, "IME activity: active=$active bubble=${bubble != null}")
+                }
+                if (active && bubble == null) showBubble()
+                else if (!active && bubble != null) {
                     hidePanel(closing = false)
                     hideBubble()
                 }
@@ -543,6 +551,7 @@ class FloatingService : Service() {
     // ---- Notification ------------------------------------------------------
 
     companion object {
+        private const val TAG = "InputSwitch"
         const val NOTIFICATION_ID = 1001
         const val CHANNEL_ID = "switcher"
         const val ACTION_SET_FLOATING = "com.inputswitch.app.action.SET_FLOATING"

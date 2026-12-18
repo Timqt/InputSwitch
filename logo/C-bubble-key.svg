@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <clipPath id="rdC"><rect width="512" height="512" rx="104"/></clipPath>
+  </defs>
+  <g clip-path="url(#rdC)">
+    <defs>
+      <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="10"/>
+      </filter>
+    </defs>
+    <rect width="512" height="512" fill="#F3EEE3"/>
+    <!-- 悬浮键帽的软影 -->
+    <rect x="121" y="90" width="265" height="265" rx="66" fill="#D3C7AE" filter="url(#soft)"/>
+    <!-- 气泡尾巴 -->
+    <circle cx="150" cy="352" r="19" fill="#F5A524"/>
+    <circle cx="106" cy="384" r="12" fill="#F5A524"/>
+    <!-- 键帽 -->
+    <rect x="105" y="70" width="265" height="265" rx="66" fill="#F5A524"/>
+    <!-- ⇄ -->
+    <line x1="290" y1="181" x2="208" y2="181" stroke="#2A2722" stroke-width="20" stroke-linecap="round"/>
+    <path d="M184 181 L220 159 L220 203 Z" fill="#2A2722"/>
+    <line x1="186" y1="227" x2="268" y2="227" stroke="#2A2722" stroke-width="20" stroke-linecap="round"/>
+    <path d="M292 227 L256 205 L256 249 Z" fill="#2A2722"/>
+    <!-- 朱红方点 -->
+    <rect x="340" y="42" width="33" height="33" rx="3" fill="#B4451F"/>
+  </g>
+</svg>

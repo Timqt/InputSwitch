@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <clipPath id="rdD"><rect width="512" height="512" rx="104"/></clipPath>
+  </defs>
+  <g clip-path="url(#rdD)">
+    <rect width="512" height="512" fill="#F3EEE3"/>
+    <g transform="rotate(-7 256 256)">
+      <!-- 双线外框 -->
+      <rect x="91" y="91" width="330" height="330" fill="none" stroke="#B4451F" stroke-width="5"/>
+      <!-- 章体 -->
+      <rect x="104.5" y="104.5" width="303" height="303" fill="#B4451F"/>
+      <!-- 阳刻 ⇄ (纸色) -->
+      <line x1="300" y1="238" x2="236" y2="238" stroke="#F3EEE3" stroke-width="19" stroke-linecap="round"/>
+      <path d="M208 238 L242 216 L242 260 Z" fill="#F3EEE3"/>
+      <line x1="212" y1="274" x2="276" y2="274" stroke="#F3EEE3" stroke-width="19" stroke-linecap="round"/>
+      <path d="M304 274 L270 252 L270 296 Z" fill="#F3EEE3"/>
+      <!-- 做旧缺口 -->
+      <rect x="392" y="100" width="19" height="19" fill="#F3EEE3"/>
+      <rect x="100" y="392" width="19" height="19" fill="#F3EEE3"/>
+      <!-- 落墨点 -->
+      <circle cx="372" cy="256" r="4.5" fill="#F3EEE3"/>
+    </g>
+  </g>
+</svg>
