@@ -11,7 +11,7 @@ A tiny, open-source Android tool for **switching input methods (keyboards) in on
 
 Android's built-in switching flow is buried in system settings or takes several taps. InputSwitch gives you three fast entry points:
 
-- **Floating bubble** — a draggable bubble over any app; tap to expand a panel listing all keyboards, tap one to switch. Long-press it to flip straight back to the previous keyboard.
+- **Floating bubble** — appears only while a keyboard is up; tap to expand a panel listing all keyboards, tap one to switch. Long-press it to flip straight back to the previous keyboard.
 - **Quick Settings tile** — add the tile to your notification shade; it always shows the current keyboard, and one tap cycles back to the previous keyboard.
 - **Persistent notification** — buttons for up to 3 keyboards plus a "Other…" picker action, right in the notification shade.
 
@@ -71,6 +71,8 @@ InputSwitch is ad-free and tracking-free. Its **only** network requests are GitH
 | `FOREGROUND_SERVICE` | Keeps the bubble / notification alive |
 | `RECEIVE_BOOT_COMPLETED` | Restores them after reboot |
 
+When the floating bubble is on, an accessibility service (`ImeWatcherService`) watches whether a keyboard window is on screen so the bubble appears only while typing. It reads window types only — `canRetrieveWindowContent` is off, so no app content is ever accessible.
+
 ### Requirements
 
 - Android 8.0+ (API 26)
@@ -89,7 +91,7 @@ InputSwitch is ad-free and tracking-free. Its **only** network requests are GitH
 
 系统自带的切换入口要么藏在设置深处，要么要点好几下。InputSwitch 提供三个快速入口：
 
-- **悬浮球** —— 可拖动的悬浮球，点击展开面板列出所有输入法，点选即切；长按直接切回上一个输入法。
+- **悬浮球** —— 只在键盘弹出时出现，点击展开面板列出所有输入法，点选即切；长按直接切回上一个输入法。
 - **快捷设置磁贴** —— 添加到下拉通知栏，磁贴始终显示当前输入法，单击即可切回上一个输入法。
 - **常驻通知** —— 通知栏直接放置最多 3 个输入法按钮，外加一个「其他…」弹出选择器。
 

@@ -45,7 +45,7 @@
     <string name="current_tag">current</string>
 
     <string name="sw_floating">Floating bubble</string>
-    <string name="sw_floating_desc">Draggable bubble over any app, tap to switch</string>
+    <string name="sw_floating_desc">Shows only while a keyboard is up; long press flips back</string>
     <string name="sw_notification">Persistent notification</string>
     <string name="sw_notification_desc">Switch buttons in the notification shade</string>
 
@@ -93,6 +93,8 @@
     <string name="direct_on_confirm">Turn on &amp; grant</string>
 
     <string name="panel_title">Switch keyboard</string>
+    <string name="ime_watcher_desc">Watches whether a keyboard is on screen so the floating bubble appears only while typing. Reads window types only, never app content.</string>
+    <string name="toast_watcher_missing">Turn on the accessibility service "InputSwitch IME watcher" first</string>
     <string name="bubble_desc">Switch keyboard — long press for the previous one</string>
     <string name="toast_overlay_missing">Overlay permission not granted — enable "Display over other apps" first</string>
 </resources>

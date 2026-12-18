@@ -48,6 +48,28 @@ class FloatingService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var autoDock: Runnable? = null
 
+    // The bubble only exists while an input method is actually active
+    // (a keyboard is up), so it never hovers over idle screens.
+    private val imeWatch = object : Runnable {
+        override fun run() {
+            if (Prefs.floatingEnabled(this@FloatingService)) {
+                if (isImeActive() && bubble == null) showBubble()
+                else if (!isImeActive() && bubble != null) {
+                    hidePanel(closing = false)
+                    hideBubble()
+                }
+            }
+            mainHandler.postDelayed(this, IME_WATCH_DELAY_MS)
+        }
+    }
+
+    /**
+     * Whether a keyboard is up right now. Answered by [ImeWatcherService]
+     * (accessibility sees the IME window); InputMethodManager.isActive()
+     * cannot answer this from a background process.
+     */
+    private fun isImeActive(): Boolean = ImeWatcherService.imeShown
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -60,10 +82,7 @@ class FloatingService : Service() {
         // FGS contract: must show a notification first, we may remove it later
         // when the user only wants the floating bubble.
         startForeground(NOTIFICATION_ID, buildNotification(this))
-        if (Prefs.floatingEnabled(this)) {
-            resetBubblePosition()
-            showBubble()
-        }
+        mainHandler.post(imeWatch)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -75,8 +94,9 @@ class FloatingService : Service() {
                     // default spot on the left edge, so it can never end up
                     // off-screen from stale coordinates.
                     resetBubblePosition()
-                    hideBubble()
-                    showBubble()
+                    // Visibility itself follows IME activity (see imeWatch):
+                    // show right away only if a keyboard is up right now.
+                    if (isImeActive()) showBubble()
                 } else {
                     hideBubble()
                     if (!Prefs.notificationEnabled(this)) stopSelf()
@@ -99,6 +119,7 @@ class FloatingService : Service() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(imeWatch)
         cancelAutoDock()
         hidePanel(closing = false)
         hideBubble()
@@ -541,6 +562,9 @@ class FloatingService : Service() {
 
         /** Idle time after a tap before the bubble tucks itself back to the edge. */
         private const val AUTO_DOCK_DELAY_MS = 1000L
+
+        /** How often the bubble checks whether a keyboard is up (cheap binder call). */
+        private const val IME_WATCH_DELAY_MS = 800L
 
         fun buildNotification(context: Context): Notification {
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
