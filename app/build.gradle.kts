@@ -20,8 +20,8 @@ android {
         applicationId = "com.inputswitch.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "1.9.0"
+        versionCode = 21
+        versionName = "1.10.0"
     }
 
     signingConfigs {
@@ -63,4 +63,6 @@ dependencies {
     // Shizuku: lets users grant WRITE_SECURE_SETTINGS without a PC.
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+    // FileProvider for handing the downloaded APK to the system installer.
+    implementation("androidx.core:core-ktx:1.15.0")
 }

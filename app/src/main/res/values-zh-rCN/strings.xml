@@ -50,6 +50,19 @@
 
     <string name="footer_privacy">无广告 · 无跟踪 · 仅检查更新时联网</string>
 
+    <string name="update_stamp_new">新版本</string>
+    <string name="update_sheet_title">v%1$s 已发布</string>
+    <string name="update_notes">更新内容</string>
+    <string name="update_download_btn">下载 APK</string>
+    <string name="update_later">以后再说</string>
+    <string name="update_cancel">取消</string>
+    <string name="update_install">安装</string>
+    <string name="update_ready">已就绪</string>
+    <string name="update_now_from">现在 %1$s · 来自 GitHub</string>
+    <string name="update_downloaded">已下载 · 来自 GitHub Releases</string>
+    <string name="update_dismissed">已忽略 · 点此恢复</string>
+    <string name="update_download_failed">下载失败 · 检查网络后重试</string>
+    <string name="update_install_open">点按“安装”完成升级</string>
     <string name="update_available">发现新版本 v%1$s</string>
     <string name="update_download">去更新</string>
     <string name="check_update">检查更新</string>

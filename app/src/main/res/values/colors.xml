@@ -12,6 +12,9 @@
     <color name="accent_ink">#2A2722</color>
     <color name="accent_sh">#38000000</color>
     <color name="ok">#2F7A4A</color>
+    <!-- Rubber-stamp badge (light) -->
+    <color name="stamp">#B4451F</color>
+    <color name="stamp_face">#CCF3EEE3</color>
     <color name="ok_soft">#2E2F7A4A</color>
     <color name="tile_bg">#EFE8DA</color>
     <color name="launcher_bg">#F5A524</color>

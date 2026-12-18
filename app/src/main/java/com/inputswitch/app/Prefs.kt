@@ -34,4 +34,18 @@ object Prefs {
 
     fun setAuthoritativeImeIds(context: Context, ids: Set<String>) =
         sp(context).edit().putString("authoritative_ime_ids", ids.joinToString(":")).apply()
+
+    /** Update the user dismissed ("I know, don't remind me") — remembered per version. */
+    fun ignoredUpdateTag(context: Context): String? =
+        sp(context).getString("ignored_update", null)
+
+    fun setIgnoredUpdate(context: Context, tag: String?) =
+        sp(context).edit().putString("ignored_update", tag).apply()
+
+    /** Version whose APK is already downloaded, so reopening doesn't re-download. */
+    fun downloadedUpdateTag(context: Context): String? =
+        sp(context).getString("downloaded_update", null)
+
+    fun setDownloadedUpdate(context: Context, tag: String?) =
+        sp(context).edit().putString("downloaded_update", tag).apply()
 }

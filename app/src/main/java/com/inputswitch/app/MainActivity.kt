@@ -11,6 +11,7 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -18,14 +19,30 @@ import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import rikka.shizuku.Shizuku
 
+import java.io.File
+
 class MainActivity : Activity() {
 
+    private lateinit var stampUpdate: View
+    private lateinit var textUpdateVersion: TextView
     private lateinit var cardUpdate: LinearLayout
-    private lateinit var textUpdate: TextView
+    private lateinit var textUpdateTitle: TextView
+    private lateinit var textUpdatePct: TextView
+    private lateinit var progressUpdate: ProgressBar
+    private lateinit var textUpdateMeta: TextView
+    private lateinit var textUpdateEta: TextView
+    private lateinit var textUpdateNotes: TextView
+    private lateinit var btnUpdateDownload: TextView
+    private lateinit var btnUpdateInstall: TextView
+    private lateinit var btnUpdateCancel: TextView
+    private lateinit var btnUpdateDismiss: TextView
+    private lateinit var btnUpdateClose: TextView
+    private lateinit var updateIgnored: TextView
     private lateinit var pillMode: TextView
     private lateinit var btnMore: TextView
     private lateinit var imeContainer: LinearLayout
@@ -59,8 +76,21 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        stampUpdate = findViewById(R.id.update_stamp)
+        textUpdateVersion = findViewById(R.id.text_update_version)
         cardUpdate = findViewById(R.id.card_update)
-        textUpdate = findViewById(R.id.text_update)
+        textUpdateTitle = findViewById(R.id.text_update_title)
+        textUpdatePct = findViewById(R.id.text_update_pct)
+        progressUpdate = findViewById(R.id.progress_update)
+        textUpdateMeta = findViewById(R.id.text_update_meta)
+        textUpdateEta = findViewById(R.id.text_update_eta)
+        textUpdateNotes = findViewById(R.id.text_update_notes)
+        btnUpdateDownload = findViewById(R.id.btn_update_download)
+        btnUpdateInstall = findViewById(R.id.btn_update_install)
+        btnUpdateCancel = findViewById(R.id.btn_update_cancel)
+        btnUpdateDismiss = findViewById(R.id.btn_update_dismiss)
+        btnUpdateClose = findViewById(R.id.btn_update_close)
+        updateIgnored = findViewById(R.id.update_ignored)
         pillMode = findViewById(R.id.pill_mode)
         btnMore = findViewById(R.id.btn_more)
         imeContainer = findViewById(R.id.ime_container)
@@ -70,9 +100,18 @@ class MainActivity : Activity() {
 
         buildPermCards()
 
-        cardUpdate.setOnClickListener {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UpdateChecker.latestReleasePage())))
+        stampUpdate.setOnClickListener { showUpdateSheet() }
+        btnUpdateClose.setOnClickListener { dismissUpdate() }
+        btnUpdateDownload.setOnClickListener { startUpdateDownload() }
+        btnUpdateInstall.setOnClickListener {
+            updateFile?.let { UpdateDownloader.install(this, it) }
         }
+        btnUpdateCancel.setOnClickListener {
+            updateHandle?.cancel()
+            showUpdateSheet()
+        }
+        btnUpdateDismiss.setOnClickListener { dismissUpdate() }
+        updateIgnored.setOnClickListener { restoreUpdate() }
         textCheckUpdate.setOnClickListener { checkNow(auto = false) }
         btnMore.setOnClickListener { showMoreMenu() }
 
@@ -355,6 +394,19 @@ class MainActivity : Activity() {
                 (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || notificationPermissionGranted())
 
         buildImeList()
+
+        // A dismissed update leaves a "已忽略" row; a fresh process loses the
+        // in-memory tag, so restore the row from prefs.
+        val ignored = Prefs.ignoredUpdateTag(this)
+        if (ignored != null) {
+            updateIgnored.visibility = View.VISIBLE
+            stampUpdate.visibility = View.VISIBLE
+            stampUpdate.alpha = 0.45f
+        } else {
+            updateIgnored.visibility = View.GONE
+            if (updateTag == null) stampUpdate.visibility = View.GONE
+        }
+
         syncing = false
     }
 
@@ -421,31 +473,163 @@ class MainActivity : Activity() {
 
     // ---- Updates -----------------------------------------------------------
 
+    private enum class UpdateState { HIDDEN, SHEET, DOWNLOADING, READY }
+
+    private var updateState = UpdateState.HIDDEN
+    private var updateTag: String? = null
+    private var updateRelease: UpdateChecker.ReleaseInfo? = null
+    private var updateFile: File? = null
+    private var updateHandle: UpdateDownloader.Handle? = null
+    private var downloadStartMs = 0L
+
     private fun checkNow(auto: Boolean) {
         if (checking) return
         checking = true
         if (!auto) textCheckUpdate.setText(R.string.update_checking)
         Thread {
-            val tag = UpdateChecker.fetchLatestTagName()
+            val release = UpdateChecker.fetchLatestRelease()
             runOnUiThread {
                 checking = false
                 val current = currentVersion()
                 textCheckUpdate.text = getString(R.string.current_version, current)
                 when {
-                    tag == null -> {
+                    release == null -> {
                         if (!auto) Toast.makeText(this, R.string.update_failed, Toast.LENGTH_SHORT).show()
                     }
-                    UpdateChecker.isNewer(tag, current) -> {
-                        textUpdate.text = getString(R.string.update_available, tag.removePrefix("v"))
-                        cardUpdate.visibility = View.VISIBLE
-                    }
-                    else -> {
-                        cardUpdate.visibility = View.GONE
+                    !UpdateChecker.isNewer(release.tagName, current) -> {
                         if (!auto) Toast.makeText(this, R.string.update_latest, Toast.LENGTH_SHORT).show()
+                        hideUpdate()
+                    }
+                    Prefs.ignoredUpdateTag(this) == release.tagName -> hideUpdate()
+                    else -> {
+                        updateTag = release.tagName
+                        updateRelease = release
+                        showStamp()
+                        if (!auto) {
+                            Toast.makeText(
+                                this,
+                                getString(R.string.update_available, release.tagName.removePrefix("v")),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     }
                 }
             }
         }.start()
+    }
+
+    /** C: a rubber-stamp badge appears on the header keycap's corner. */
+    private fun showStamp() {
+        updateTag?.let { textUpdateVersion.text = it.removePrefix("v") }
+        stampUpdate.visibility = View.VISIBLE
+        stampUpdate.alpha = 1f
+    }
+
+    /** Tapping the stamp opens the sheet — D's download card lives inside it. */
+    private fun showUpdateSheet() {
+        val tag = updateTag ?: return
+        cardUpdate.visibility = View.VISIBLE
+        updateIgnored.visibility = View.GONE
+        textUpdateTitle.text = getString(R.string.update_sheet_title, tag.removePrefix("v"))
+        val notes = updateRelease?.notes
+        textUpdateNotes.text = notes.orEmpty()
+        textUpdateNotes.visibility = if (notes.isNullOrEmpty()) View.GONE else View.VISIBLE
+        textUpdatePct.text = ""
+        progressUpdate.progress = 0
+        textUpdateMeta.text = getString(R.string.update_now_from, currentVersion())
+        textUpdateEta.text = ""
+        setUpdateState(UpdateState.SHEET)
+    }
+
+    /** "以后再说": the stamp fades, a thin "已忽略 · 点此恢复" row takes its place. */
+    private fun dismissUpdate() {
+        updateHandle?.cancel()
+        updateHandle = null
+        updateTag?.let { Prefs.setIgnoredUpdate(this, it) }
+        cardUpdate.visibility = View.GONE
+        updateIgnored.visibility = View.VISIBLE
+        stampUpdate.alpha = 0.45f
+        updateState = UpdateState.HIDDEN
+    }
+
+    private fun restoreUpdate() {
+        Prefs.setIgnoredUpdate(this, null)
+        updateIgnored.visibility = View.GONE
+        showUpdateSheet()
+    }
+
+    /** Nothing to offer: no stamp, no sheet, no ignored row. */
+    private fun hideUpdate() {
+        cardUpdate.visibility = View.GONE
+        stampUpdate.visibility = View.GONE
+        updateIgnored.visibility = View.GONE
+        updateState = UpdateState.HIDDEN
+    }
+
+    private fun setUpdateState(state: UpdateState) {
+        updateState = state
+        btnUpdateDownload.visibility = if (state == UpdateState.SHEET) View.VISIBLE else View.GONE
+        btnUpdateInstall.visibility = if (state == UpdateState.READY) View.VISIBLE else View.GONE
+        btnUpdateCancel.visibility = if (state == UpdateState.DOWNLOADING) View.VISIBLE else View.GONE
+        btnUpdateDismiss.visibility = if (state == UpdateState.DOWNLOADING) View.GONE else View.VISIBLE
+    }
+
+    /** D: download the release APK; the card turns into a progress view. */
+    private fun startUpdateDownload() {
+        val url = updateRelease?.apkUrl
+        val tag = updateTag
+        if (url == null || tag == null) {
+            Toast.makeText(this, R.string.update_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        // Already downloaded once for this version: install straight away.
+        if (Prefs.downloadedUpdateTag(this) == tag && updateFile != null) {
+            UpdateDownloader.install(this, updateFile!!)
+            return
+        }
+        val dir = getExternalFilesDir(null) ?: run {
+            Toast.makeText(this, R.string.update_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val handle = UpdateDownloader.Handle()
+        updateHandle = handle
+        Prefs.setDownloadedUpdate(this, null)
+        downloadStartMs = SystemClock.elapsedRealtime()
+        setUpdateState(UpdateState.DOWNLOADING)
+        UpdateDownloader.download(
+            url, dir, handle,
+            onProgress = { read, total ->
+                if (updateState != UpdateState.DOWNLOADING) return@download
+                progressUpdate.progress = if (total > 0) ((read * 100) / total).toInt() else 0
+                textUpdatePct.text = if (total > 0) "${read * 100 / total}%" else "…"
+                textUpdateMeta.text = if (total > 0) {
+                    String.format("%.1f / %.1f MB", read / 1048576.0, total / 1048576.0)
+                } else {
+                    String.format("%.1f MB", read / 1048576.0)
+                }
+                textUpdateEta.text = if (total > 0 && read > 0) {
+                    val seconds = (SystemClock.elapsedRealtime() - downloadStartMs) / 1000.0
+                    val speed = read / seconds
+                    if (speed > 0) "约 ${((total - read) / speed).toInt()} 秒" else ""
+                } else ""
+            },
+            onDone = { file ->
+                updateHandle = null
+                if (updateState != UpdateState.DOWNLOADING) return@download
+                if (file == null) {
+                    Toast.makeText(this, R.string.update_download_failed, Toast.LENGTH_SHORT).show()
+                    setUpdateState(UpdateState.SHEET)
+                } else {
+                    updateFile = file
+                    Prefs.setDownloadedUpdate(this, updateTag)
+                    progressUpdate.progress = 100
+                    textUpdatePct.text = "100%"
+                    textUpdateMeta.text = getString(R.string.update_downloaded)
+                    textUpdateEta.text = ""
+                    setUpdateState(UpdateState.READY)
+                }
+            }
+        )
     }
 
     private fun currentVersion(): String = try {

@@ -59,11 +59,12 @@ Grab the APK from [GitHub Releases](../../releases) and install it. Every releas
 
 ### Privacy
 
-InputSwitch is ad-free and tracking-free. Its **only** network request is checking GitHub Releases for a newer version (shown as an in-app banner, also triggerable manually). Permissions used:
+InputSwitch is ad-free and tracking-free. Its **only** network requests are GitHub Releases: checking for a newer version and downloading that release's APK when you tap it (a red stamp on the header marks a new version; tapping it downloads and installs without leaving the app). Permissions used:
 
 | Permission | Why |
 | --- | --- |
-| `INTERNET` | Update check only (GitHub Releases API) |
+| `INTERNET` | Update check + in-app APK download (GitHub Releases) |
+| `REQUEST_INSTALL_PACKAGES` | Installing the downloaded APK |
 | `WRITE_SECURE_SETTINGS` | Direct IME switching (optional, via Shizuku, Root or ADB) |
 | `SYSTEM_ALERT_WINDOW` | Floating bubble |
 | `POST_NOTIFICATIONS` | Persistent switcher notification |
@@ -136,7 +137,7 @@ InputSwitch is ad-free and tracking-free. Its **only** network request is checki
 
 ### 隐私
 
-InputSwitch 无广告、无跟踪。**唯一**的网络请求是检查 GitHub Releases 上是否有新版本（应用内横幅提示，也可手动触发）。使用的权限：
+InputSwitch 无广告、无跟踪。**唯一**的网络请求是 GitHub Releases：检查新版本，以及点「下载 APK」时下载该版本的安装包（标题键帽角上盖一枚红色印章表示有新版本，点开即可在应用内下载安装）。使用的权限：
 
 | 权限 | 用途 |
 | --- | --- |

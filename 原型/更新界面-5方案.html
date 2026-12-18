@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-zcode-design data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InputSwitch 更新界面 · 5 个方案</title>
+<style>
+  :root {
+    --bg: #F3EEE3;
+    --fg: #2A2722;
+    --muted: #6B6455;
+    --hair: #E2D9C6;
+    --key: #FFFDF8;
+    --key-sh: #D3C7AE;
+    --key-press: #E2D9C6;
+    --accent: #F5A524;
+    --accent-ink: #2A2722;
+    --accent-sh: rgba(0,0,0,0.22);
+    --ok: #2F7A4A;
+    --page: #EDE7DA;
+    --rule: rgba(42,39,34,0.10);
+    --ink-card: #2A2722;
+    --on-ink: #F2EBDD;
+    --on-ink-muted: #A79C87;
+    --radius: 14px;
+    --lift: 4px;
+  }
+  [data-theme="dark"] {
+    --bg: #191612;
+    --fg: #F2EBDD;
+    --muted: #9B927F;
+    --hair: #2C2820;
+    --key: #2A251E;
+    --key-sh: #0C0A07;
+    --key-press: #3A342B;
+    --accent: #F5A524;
+    --accent-ink: #1F1B14;
+    --accent-sh: rgba(0,0,0,0.55);
+    --ok: #6FBF8B;
+    --page: #12100D;
+    --rule: rgba(242,235,221,0.10);
+    --ink-card: #F2EBDD;
+    --on-ink: #191612;
+    --on-ink-muted: #6B6455;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--page);
+    color: var(--fg);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.65;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 36px 24px 80px; }
+
+  /* ---------- page chrome ---------- */
+  .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0; max-width: 560px; }
+  .theme {
+    display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px;
+    background: var(--bg); border: 1px solid var(--hair);
+  }
+  .theme button {
+    font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0;
+    padding: 6px 14px; border-radius: 999px; cursor: pointer;
+  }
+  .theme button[aria-pressed="true"] { background: var(--key); color: var(--fg); box-shadow: 0 1px 0 var(--hair); }
+
+  nav {
+    margin: 22px -24px 0; padding: 10px 24px;
+    border-bottom: 1px solid var(--rule);
+    display: flex; gap: 6px; overflow-x: auto;
+  }
+  nav a {
+    font-size: 13px; color: var(--muted); text-decoration: none; white-space: nowrap;
+    padding: 5px 11px; border-radius: 999px; border: 1px solid transparent;
+  }
+  nav a:hover { color: var(--fg); border-color: var(--hair); }
+  nav a[aria-current] { color: var(--fg); border-color: var(--hair); background: var(--bg); }
+
+  .boundaries {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 1px; background: var(--rule); border-radius: 12px; overflow: hidden;
+    margin: 26px 0 40px; border: 1px solid var(--rule);
+  }
+  .boundaries div { background: var(--page); padding: 16px 18px; }
+  .boundaries h2 { font-size: 12px; letter-spacing: .1em; color: var(--muted); margin: 0 0 4px; font-weight: 600; }
+  .boundaries p { margin: 0; font-size: 14px; }
+
+  /* ---------- variant blocks ---------- */
+  .variant { padding: 34px 0 40px; border-bottom: 1px solid var(--rule); }
+  .variant:last-of-type { border-bottom: 0; }
+  .vhead h3 { font-size: 19px; margin: 0 0 2px; display: flex; align-items: baseline; gap: 10px; }
+  .tag {
+    font-size: 12px; letter-spacing: .1em; color: var(--muted); font-weight: 600;
+    border: 1px solid var(--hair); border-radius: 6px; padding: 1px 8px; vertical-align: 2px;
+  }
+  .lede { color: var(--muted); font-size: 14px; margin: 0; }
+  .vbody { display: grid; grid-template-columns: 390px 1fr; gap: 40px; align-items: start; margin-top: 18px; }
+  .spec { display: grid; gap: 12px; }
+  .spec div { display: grid; grid-template-columns: 76px 1fr; gap: 14px; font-size: 14px; }
+  .spec dt { color: var(--muted); }
+  .spec dd { margin: 0; }
+  .spec code { font-size: 12.5px; background: var(--bg); border: 1px solid var(--hair); border-radius: 4px; padding: 0 4px; }
+  .dots { display: inline-flex; gap: 3px; vertical-align: -2px; margin-right: 6px; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--hair); display: block; }
+  .dots i.on { background: var(--accent); }
+
+  /* ---------- phone ---------- */
+  .phone {
+    width: 390px; border-radius: 38px; padding: 10px;
+    background: var(--ink-card);
+    box-shadow: 0 20px 40px -24px rgba(0,0,0,.5);
+    position: relative;
+  }
+  .screen {
+    background: var(--bg); border-radius: 30px; overflow: hidden;
+    min-height: 520px; padding: 0 0 18px; position: relative;
+  }
+  .status {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; color: var(--fg); padding: 12px 24px 6px; font-variant-numeric: tabular-nums;
+  }
+  .status .right { display: flex; gap: 5px; align-items: center; }
+  .status svg { display: block; }
+
+  .app { padding: 0 16px; }
+  .app-head {
+    margin-top: 8px; display: flex; align-items: center;
+    padding: 14px 16px 18px; border-radius: var(--radius);
+    background: var(--key); border: 1px solid var(--hair);
+    box-shadow: 0 var(--lift) 0 var(--key-sh);
+  }
+  .app-head .name { font-size: 24px; margin: 0; font-weight: 700; letter-spacing: -0.01em; flex: 1; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); margin-right: 8px; }
+  .app-head .mode { font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+
+  .sec { font-size: 12px; letter-spacing: .1em; color: var(--muted); margin: 22px 0 10px; }
+  .pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pcard {
+    background: var(--key); border: 1px solid var(--hair); border-radius: var(--radius);
+    box-shadow: 0 var(--lift) 0 var(--key-sh); padding: 12px 14px 16px;
+  }
+  .pcard svg { display: block; margin-bottom: 6px; color: var(--fg); }
+  .pcard b { font-size: 14px; font-weight: 600; display: block; }
+  .pcard em { font-style: normal; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .pcard em i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: block; }
+
+  /* ---------- shared keycap button ---------- */
+  .btn {
+    font: inherit; font-size: 13px; font-weight: 700; color: var(--fg);
+    background: var(--key); border: 1px solid var(--hair); border-radius: 10px;
+    padding: 9px 14px 12px; cursor: pointer; box-shadow: 0 3px 0 var(--key-sh);
+    transition: transform .06s ease, box-shadow .06s ease;
+  }
+  .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--key-sh); }
+  .btn.accent { background: var(--accent); color: var(--accent-ink); border-color: transparent; box-shadow: 0 3px 0 var(--accent-sh); }
+  .btn.ghost { background: none; border-color: transparent; box-shadow: none; color: var(--muted); font-weight: 600; padding: 9px 8px 12px; }
+  .btn:focus-visible, .link:focus-visible, .x:focus-visible, .stamp:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ---------- A: ticker ---------- */
+  .ticker {
+    margin-top: 12px; display: flex; align-items: center; gap: 10px;
+    height: 44px; padding: 0 6px 0 14px; border-radius: 10px;
+    background: var(--key); border: 1px solid var(--hair);
+  }
+  .ticker .led { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+  .ticker .t { flex: 1; font-size: 13px; font-weight: 600; }
+  .ticker .t small { font-weight: 400; color: var(--muted); margin-left: 6px; font-size: 12px; }
+  .link { font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); background: none; border: 0; padding: 6px 4px; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; }
+  .x { font: inherit; width: 32px; height: 32px; display: grid; place-items: center; background: none; border: 0; border-radius: 8px; color: var(--muted); cursor: pointer; flex: none; }
+  .x:hover { background: var(--key-press); }
+
+  /* ---------- B: release card ---------- */
+  .rel {
+    margin-top: 12px; border-radius: var(--radius); background: var(--key);
+    border: 1px solid var(--hair); box-shadow: 0 var(--lift) 0 var(--key-sh);
+    padding: 14px 14px 16px;
+  }
+  .rel-top { display: flex; gap: 12px; align-items: flex-start; }
+  .rel-icon {
+    width: 42px; height: 42px; border-radius: 11px; flex: none; display: grid; place-items: center;
+    background: var(--accent); color: var(--accent-ink); box-shadow: 0 3px 0 var(--accent-sh);
+  }
+  .rel-top .h { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+  .rel-top .p { margin: 2px 0 0; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .notes { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 5px; }
+  .notes li { font-size: 13px; color: var(--muted); display: flex; gap: 8px; }
+  .notes li::before { content: ""; width: 5px; height: 5px; border-radius: 1px; background: var(--hair); margin-top: 8px; flex: none; }
+  .rel-actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+  .rel-actions .btn { padding: 9px 16px 12px; }
+
+  /* ---------- C: stamp ---------- */
+  .head-wrap { position: relative; }
+  .stamp {
+    position: absolute; right: -6px; top: -12px; transform: rotate(-8deg);
+    font-size: 12px; font-weight: 800; letter-spacing: .06em; line-height: 1.15;
+    color: #B4451F; border: 2px solid #B4451F; border-radius: 6px;
+    padding: 4px 6px 5px; text-align: center; background: rgba(243,238,227,.55);
+    cursor: pointer; font-family: inherit;
+  }
+  [data-theme="dark"] .stamp { color: #E2703F; border-color: #E2703F; background: rgba(25,22,18,.5); }
+  .stamp b { display: block; font-size: 13px; }
+  .stamp-sheet {
+    margin-top: 12px; border-radius: var(--radius); background: var(--key);
+    border: 1px solid var(--hair); box-shadow: 0 var(--lift) 0 var(--key-sh);
+    padding: 14px; display: grid; gap: 10px;
+  }
+  .stamp-sheet .row { display: flex; align-items: center; gap: 10px; }
+  .stamp-sheet .h { margin: 0; font-size: 15px; font-weight: 700; flex: 1; }
+  .stamp-sheet ul { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
+  .stamp-sheet ul li + li { margin-top: 3px; }
+
+  /* ---------- D: progress ---------- */
+  .prog {
+    margin-top: 12px; border-radius: var(--radius); background: var(--key);
+    border: 1px solid var(--hair); box-shadow: 0 var(--lift) 0 var(--key-sh);
+    padding: 14px 14px 16px;
+  }
+  .prog-top { display: flex; align-items: baseline; gap: 8px; }
+  .prog-top .h { margin: 0; font-size: 15px; font-weight: 700; flex: 1; }
+  .prog-top .pct { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .bar { height: 8px; border-radius: 5px; background: var(--key-press); margin: 10px 0 8px; overflow: hidden; border: 1px solid var(--hair); }
+  .bar i { display: block; height: 100%; width: 42%; background: var(--accent); border-radius: 4px; }
+  .bar.full i { width: 100%; }
+  .prog-meta { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; display: flex; justify-content: space-between; }
+  .prog-actions { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+  .inset { margin-top: 16px; padding: 12px; border-radius: 12px; border: 1px dashed var(--hair); }
+  .inset > span { font-size: 12px; letter-spacing: .08em; color: var(--muted); display: block; margin-bottom: 8px; }
+
+  /* ---------- E: heads-up ---------- */
+  .hu {
+    margin: 12px 0 0; border-radius: 18px; background: var(--ink-card); color: var(--on-ink);
+    padding: 12px 14px 14px; box-shadow: 0 14px 26px -16px rgba(0,0,0,.55);
+    display: grid; gap: 10px;
+  }
+  .hu-top { display: flex; gap: 10px; align-items: center; font-size: 12px; color: var(--on-ink-muted); }
+  .hu-icon { width: 22px; height: 22px; border-radius: 6px; background: var(--accent); display: grid; place-items: center; color: #2A2722; flex: none; }
+  .hu-top .app-n { flex: 1; }
+  .hu .h { margin: 0; font-size: 14px; font-weight: 700; }
+  .hu p { margin: 2px 0 0; font-size: 13px; color: var(--on-ink-muted); }
+  .hu-act { display: flex; gap: 6px; justify-content: flex-end; }
+  .hu-act button {
+    font: inherit; font-size: 13px; font-weight: 700; padding: 7px 14px; border-radius: 8px;
+    border: 1px solid rgba(255,255,255,.14); background: transparent; color: var(--on-ink); cursor: pointer;
+  }
+  .hu-act button.pri { background: var(--accent); color: #2A2722; border-color: transparent; }
+
+  /* ---------- dismissed state ---------- */
+  /* A：整条淡出；B：大卡收起成细条；C/E：直接收起 */
+  .folded { display: none; }
+  [data-dismissed="true"] #vA .dismissable { opacity: .12; filter: grayscale(1); pointer-events: none; }
+  [data-dismissed="true"] .rel { display: none; }
+  [data-dismissed="true"] .folded { display: flex; }
+  [data-dismissed="true"] .stamp-sheet { display: none; }
+  [data-dismissed="true"] .stamp { opacity: .45; }
+  [data-dismissed="true"] .hu { display: none; }
+  .restore {
+    margin-top: 10px; font: inherit; font-size: 12px; color: var(--muted);
+    background: none; border: 1px dashed var(--hair); border-radius: 8px; padding: 6px 10px; cursor: pointer;
+    display: none;
+  }
+  [data-dismissed="true"] .restore { display: inline-block; }
+
+  /* ---------- comparison ---------- */
+  .compare { margin-top: 34px; }
+  .compare h3 { font-size: 19px; margin: 0 0 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-size: 12px; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+  td:first-child { font-weight: 700; white-space: nowrap; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }  .verdict { margin-top: 20px; padding: 4px 0 0; border-top: 1px solid var(--rule); }
+  .verdict .lead { font-size: 14px; margin: 12px 0 8px; }
+  .verdict ol { margin: 0; padding-left: 20px; font-size: 14px; display: grid; gap: 4px; }
+  .verdict ol b { font-weight: 700; }
+
+  @media (max-width: 860px) {
+    .wrap { padding: 26px 18px 60px; }
+    nav { margin: 18px -18px 0; padding: 10px 18px; }
+    .vbody { grid-template-columns: 1fr; gap: 22px; }
+    .phone { width: 100%; max-width: 390px; }
+    .spec div { grid-template-columns: 68px 1fr; gap: 10px; }
+    table, thead, tbody, tr, td { display: block; }
+    thead { display: none; }
+    tbody tr { padding: 12px 0 14px; border-bottom: 1px solid var(--rule); }
+    td { border: 0; padding: 3px 0; display: grid; grid-template-columns: 84px 1fr; gap: 10px; }
+    td:first-child { font-size: 15px; display: block; margin-bottom: 4px; }
+    td::before { content: attr(data-label); color: var(--muted); font-size: 12px; }
+    td:first-child::before { content: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <div>
+      <h1>更新界面 · 5 个方案</h1>
+      <p class="sub">同一位置、同一套键帽语言，五种"有新版本"的说法。按钮、× 和印章都能点。</p>
+    </div>
+    <div class="theme" role="group" aria-label="主题">
+      <button type="button" data-theme-btn="light" aria-pressed="true">浅色</button>
+      <button type="button" data-theme-btn="dark" aria-pressed="false">深色</button>
+    </div>
+  </div>
+
+  <nav aria-label="方案导航">
+    <a href="#vA">A 提示条</a>
+    <a href="#vB">B 更新卡</a>
+    <a href="#vC">C 印章</a>
+    <a href="#vD">D 应用内下载</a>
+    <a href="#vE">E 通知样式</a>
+    <a href="#compare">横向对比</a>
+  </nav>
+
+  <div class="boundaries">
+    <div>
+      <h2>保留</h2>
+      <p>键帽视觉、暖纸色板、16dp 边距；更新检查仍只读 GitHub Releases。</p>
+    </div>
+    <div>
+      <h2>可以改</h2>
+      <p>形态、位置、高度、文案、能否关闭、点下去去哪。</p>
+    </div>
+    <div>
+      <h2>现在弱在哪</h2>
+      <p>"假装成按钮的提示条"：没图标、没版本对比、没更新说明、不能关，还和"当前项"的高亮撞色。</p>
+    </div>
+  </div>
+
+  <!-- ================= A ================= -->
+  <section class="variant" id="vA" data-variant="A">
+    <div class="vhead">
+      <h3>A · 一行提示条 <span class="tag">最轻</span></h3>
+      <p class="lede">把"有新版本"降级成一条细提示，不占首屏。</p>
+    </div>
+    <div class="vbody">
+      <div class="phone">
+        <div class="screen">
+          <div class="status"><span>9:41</span><span class="right">
+            <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="2.5" height="11" rx="1" opacity=".35"/></svg>
+            <svg width="24" height="11" viewBox="0 0 24 11" fill="none" aria-hidden="true"><rect x="0.5" y="0.5" width="19" height="10" rx="3" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="13" height="7" rx="1.5" fill="currentColor"/><path d="M21 4v3" stroke="currentColor" opacity=".4" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </span></div>
+          <div class="app">
+            <div class="app-head"><p class="name">InputSwitch</p><i class="dot"></i><span class="mode">直切已开启</span></div>
+
+            <div class="dismissable">
+              <div class="ticker">
+                <i class="led"></i>
+                <span class="t">新版本 1.9.0<small>现在 1.8.3</small></span>
+                <button class="link" type="button">查看
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button class="x" type="button" aria-label="忽略这次更新" data-dismiss="A">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                </button>
+              </div>
+            </div>
+            <button class="restore" type="button" data-restore="A">已忽略 · 点此恢复</button>
+
+            <div class="sec">权限</div>
+            <div class="pgrid">
+              <div class="pcard">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <b>一键直切</b><em><i></i>已授权</em>
+              </div>
+              <div class="pcard">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l7 4v6c0 4-3 6.5-7 8-4-1.5-7-4-7-8V7l7-4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                <b>Shizuku</b><em><i></i>就绪</em>
+              </div>
+              <div class="pcard">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 9.5h17" stroke="currentColor" stroke-width="1.8"/></svg>
+                <b>悬浮窗</b><em><i></i>已授权</em>
+              </div>
+              <div class="pcard">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                <b>通知</b><em><i></i>已授权</em>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <dl class="spec">
+        <div><dt>长什么样</dt><dd>44dp 高，白键面、细边、没有 4dp 投影；左 8dp 琥珀圆点，中间"新版本 1.9.0"加小字"现在 1.8.3"，右侧"查看 ›"，最右 ×。</dd></div>
+        <div><dt>何时出现</dt><dd>检测到新版本就一直显示，直到点 ×（记下版本号，同一版本不再提示）。</dd></div>
+        <div><dt>优点</dt><dd>几乎不占位置、不打断滚动；点 × 就是"我知道，别烦我"。</dd></div>
+        <div><dt>代价</dt><dd>没地方放说明，用户仍要跳浏览器才知道改了什么；单薄，容易被当普通说明条滑过去。</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ================= B ================= -->
+  <section class="variant" id="vB" data-variant="B">
+    <div class="vhead">
+      <h3>B · 更新卡 <span class="tag">信息最全</span></h3>
+      <p class="lede">一张正经的键帽卡：图标、版本对比、更新说明，主次按钮分明。</p>
+    </div>
+    <div class="vbody">
+      <div class="phone">
+        <div class="screen">
+          <div class="status"><span>9:41</span><span class="right">
+            <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="2.5" height="11" rx="1" opacity=".35"/></svg>
+            <svg width="24" height="11" viewBox="0 0 24 11" fill="none" aria-hidden="true"><rect x="0.5" y="0.5" width="19" height="10" rx="3" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="13" height="7" rx="1.5" fill="currentColor"/><path d="M21 4v3" stroke="currentColor" opacity=".4" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </span></div>
+          <div class="app">
+            <div class="app-head"><p class="name">InputSwitch</p><i class="dot"></i><span class="mode">直切已开启</span></div>
+
+            <div class="dismissable">
+              <div class="rel">
+                <div class="rel-top">
+                  <div class="rel-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 17V5M7.5 9.5 12 5l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 19h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                  </div>
+                  <div>
+                    <p class="h">v1.9.0 可用</p>
+                    <p class="p">现在 v1.8.3 · 来自 GitHub</p>
+                  </div>
+                </div>
+                <ul class="notes">
+                  <li>面板不再 1 秒自动关闭</li>
+                  <li>长按悬浮球切回上一个键盘</li>
+                  <li>贴边小条加宽，图标不再被切半</li>
+                </ul>
+                <div class="rel-actions">
+                  <button class="btn accent" type="button">下载 APK</button>
+                  <button class="btn ghost" type="button" data-dismiss="B">稍后</button>
+                  <button class="link" type="button" style="margin-left:auto">完整说明 ›</button>
+                </div>
+              </div>
+              <div class="ticker folded">
+                <i class="led"></i>
+                <span class="t">新版本 1.9.0<small>现在 1.8.3</small></span>
+                <button class="link" type="button">查看 ›</button>
+              </div>
+            </div>
+            <button class="restore" type="button" data-restore="B">已忽略 · 点此恢复</button>
+
+            <div class="sec">权限</div>
+            <div class="pgrid">
+              <div class="pcard">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <b>一键直切</b><em><i></i>已授权</em>
+              </div>
+              <div class="pcard">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l7 4v6c0 4-3 6.5-7 8-4-1.5-7-4-7-8V7l7-4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                <b>Shizuku</b><em><i></i>就绪</em>
+              </div>
+              <div class="pcard">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 9.5h17" stroke="currentColor" stroke-width="1.8"/></svg>
+                <b>悬浮窗</b><em><i></i>已授权</em>
+              </div>
+              <div class="pcard">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                <b>通知</b><em><i></i>已授权</em>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <dl class="spec">
+        <div><dt>长什么样</dt><dd>白键面 + 4dp 投影；左上 42dp 琥珀方块放"向上箭头"，标题"v1.9.0 可用"、"现在 v1.8.3 · 来自 GitHub"；下面 3 条更新要点；底部主按钮"下载 APK" + "稍后" + 右侧"完整说明 ›"。</dd></div>
+        <div><dt>何时出现</dt><dd>检测到新版本就出现；点"稍后"折叠成方案 A 的细条，本次打开不再展开。</dd></div>
+        <div><dt>优点</dt><dd>用户不用去浏览器就知道改了什么；琥珀色只用在图标和主按钮，不再整块撞色。</dd></div>
+        <div><dt>代价</dt><dd>占约 1/4 屏，首屏把"权限"往下推；要从 Releases API 多读一个 <code>body</code> 字段并截断。</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ================= C ================= -->
+  <section class="variant" id="vC" data-variant="C">
+    <div class="vhead">
+      <h3>C · 印章角标 <span class="tag">最有个性</span></h3>
+      <p class="lede">不新增卡片，在标题键帽角上盖一枚斜章；点开才展开说明。</p>
+    </div>
+    <div class="vbody">
+      <div class="phone">
+        <div class="screen">
+          <div class="status"><span>9:41</span><span class="right">
+            <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="2.5" height="11" rx="1" opacity=".35"/></svg>
+            <svg width="24" height="11" viewBox="0 0 24 11" fill="none" aria-hidden="true"><rect x="0.5" y="0.5" width="19" height="10" rx="3" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="13" height="7" rx="1.5" fill="currentColor"/><path d="M21 4v3" stroke="currentColor" opacity=".4" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </span></div>
+          <div class="app">
+            <div class="head-wrap">
+              <div class="app-head"><p class="name">InputSwitch</p><i class="dot"></i><span class="mode">直切已开启</span></div>
+              <button class="stamp" type="button" aria-label="有新版本 1.9.0，点击展开">
+                <b>1.9.0</b>新版本
+              </button>
+            </div>
+
+            <div class="dismissable">
+              <div class="stamp-sheet">
+                <div class="row">
+                  <p class="h">v1.9.0 已发布</p>
+                  <button class="link" type="button">说明 ›</button>
+                  <button class="x" type="button" aria-label="收起" data-dismiss="C">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                  </button>
+                </div>
+                <ul>
+                  <li>面板不再 1 秒自动关闭</li>
+                  <li>长按悬浮球切回上一个键盘</li>
+                </ul>
+                <div class="row">
+                  <button class="btn accent" type="button">下载 APK</button>
+                  <button class="btn ghost" type="button" data-dismiss="C">以后再说</button>
+                </div>
+              </div>
+            </div>
+            <button class="restore" type="button" data-restore="C">已收起 · 点此展开</button>
+
+            <div class="sec">权限</div>
+            <div class="pgrid">
+              <div class="pcard">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <b>一键直切</b><em><i></i>已授权</em>
+              </div>
+              <div class="pcard">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l7 4v6c0 4-3 6.5-7 8-4-1.5-7-4-7-8V7l7-4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                <b>Shizuku</b><em><i></i>就绪</em>
+              </div>
+              <div class="pcard">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 9.5h17" stroke="currentColor" stroke-width="1.8"/></svg>
+                <b>悬浮窗</b><em><i></i>已授权</em>
+              </div>
+              <div class="pcard">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                <b>通知</b><em><i></i>已授权</em>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <dl class="spec">
+        <div><dt>长什么样</dt><dd>标题卡右上角压一枚 -8° 的红印章（"1.9.0 / 新版本"），边缘压在卡片外沿；点开在下方展开小面板，含说明和两个按钮。</dd></div>
+        <div><dt>何时出现</dt><dd>检测到新版本就盖章，零布局位移；"以后再说"后章消失，只留一个更淡的点。</dd></div>
+        <div><dt>优点</dt><dd>和"暖纸 + 键帽"的拟物语言最合拍，一眼看见，完全不挤占首屏。</dd></div>
+        <div><dt>代价</dt><dd>多一层交互（先点章再点下载）；红色是色板里唯一新增的颜色，深色模式要单独调。</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ================= D ================= -->
+  <section class="variant" id="vD" data-variant="D">
+    <div class="vhead">
+      <h3>D · 应用内下载 <span class="tag">体验最好 · 要加代码</span></h3>
+      <p class="lede">不再跳浏览器：点"更新"直接下载 APK，带进度，下载完就地安装。</p>
+    </div>
+    <div class="vbody">
+      <div class="phone">
+        <div class="screen">
+          <div class="status"><span>9:41</span><span class="right">
+            <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="2.5" height="11" rx="1" opacity=".35"/></svg>
+            <svg width="24" height="11" viewBox="0 0 24 11" fill="none" aria-hidden="true"><rect x="0.5" y="0.5" width="19" height="10" rx="3" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="13" height="7" rx="1.5" fill="currentColor"/><path d="M21 4v3" stroke="currentColor" opacity=".4" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </span></div>
+          <div class="app">
+            <div class="app-head"><p class="name">InputSwitch</p><i class="dot"></i><span class="mode">直切已开启</span></div>
+
+            <div class="prog">
+              <div class="prog-top">
+                <p class="h">正在下载 1.9.0</p>
+                <span class="pct">42%</span>
+              </div>
+              <div class="bar"><i></i></div>
+              <div class="prog-meta"><span>3.1 / 7.4 MB</span><span>约 8 秒</span></div>
+              <div class="prog-actions">
+                <button class="btn ghost" type="button">取消</button>
+                <button class="link" type="button" style="margin-left:auto">改去浏览器下载 ›</button>
+              </div>
+            </div>
+
+            <div class="inset">
+              <span>下载完成时</span>
+              <div class="prog" style="margin-top:0">
+                <div class="prog-top"><p class="h">1.9.0 已就绪</p><span class="pct">100%</span></div>
+                <div class="bar full"><i></i></div>
+                <div class="prog-meta"><span>7.4 MB · 签名与当前版本一致</span></div>
+                <div class="prog-actions">
+                  <button class="btn accent" type="button">安装</button>
+                  <button class="btn ghost" type="button">稍后</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="sec">权限</div>
+            <div class="pgrid">
+              <div class="pcard">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <b>一键直切</b><em><i></i>已授权</em>
+              </div>
+              <div class="pcard">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l7 4v6c0 4-3 6.5-7 8-4-1.5-7-4-7-8V7l7-4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                <b>Shizuku</b><em><i></i>就绪</em>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <dl class="spec">
+        <div><dt>长什么样</dt><dd>键帽卡里：标题 + 百分比、8dp 琥珀进度条、"3.1 / 7.4 MB · 约 8 秒"、取消；完成后同卡变"已就绪"，主按钮换成琥珀"安装"。</dd></div>
+        <div><dt>何时出现</dt><dd>用户主动点"更新"后才出现；平常只显示 A 或 B 的入口。</dd></div>
+        <div><dt>优点</dt><dd>步骤最少——不切应用、不用记回哪儿；进度可见，失败能就地重试。</dd></div>
+        <div><dt>代价</dt><dd>要新增下载、重试、空间检查，还要调 <code>REQUEST_INSTALL_PACKAGES</code>；代码量明显增加。</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ================= E ================= -->
+  <section class="variant" id="vE" data-variant="E">
+    <div class="vhead">
+      <h3>E · 系统通知样式 <span class="tag">最眼熟</span></h3>
+      <p class="lede">长得像 Android 横幅通知：深色墨块、应用图标、一句话、两个按钮。</p>
+    </div>
+    <div class="vbody">
+      <div class="phone">
+        <div class="screen">
+          <div class="status"><span>9:41</span><span class="right">
+            <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="2.5" height="11" rx="1" opacity=".35"/></svg>
+            <svg width="24" height="11" viewBox="0 0 24 11" fill="none" aria-hidden="true"><rect x="0.5" y="0.5" width="19" height="10" rx="3" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="13" height="7" rx="1.5" fill="currentColor"/><path d="M21 4v3" stroke="currentColor" opacity=".4" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </span></div>
+          <div class="app">
+            <div class="dismissable">
+              <div class="hu" style="margin-top:14px">
+                <div class="hu-top">
+                  <span class="hu-icon">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3" stroke="currentColor" stroke-width="2.2"/><path d="M7.5 12h9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+                  </span>
+                  <span class="app-n">InputSwitch</span>
+                  <span>9:41</span>
+                </div>
+                <div>
+                  <p class="h">新版本 1.9.0 已发布</p>
+                  <p>面板不再自动关闭，长按悬浮球可切回上一个键盘。</p>
+                </div>
+                <div class="hu-act">
+                  <button type="button" data-dismiss="E">稍后</button>
+                  <button class="pri" type="button">更新</button>
+                </div>
+              </div>
+            </div>
+            <button class="restore" type="button" data-restore="E">已关闭 · 点此恢复</button>
+
+            <div class="app-head"><p class="name">InputSwitch</p><i class="dot"></i><span class="mode">直切已开启</span></div>
+            <div class="sec">权限</div>
+            <div class="pgrid">
+              <div class="pcard">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <b>一键直切</b><em><i></i>已授权</em>
+              </div>
+              <div class="pcard">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l7 4v6c0 4-3 6.5-7 8-4-1.5-7-4-7-8V7l7-4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                <b>Shizuku</b><em><i></i>就绪</em>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <dl class="spec">
+        <div><dt>长什么样</dt><dd>浮在页面最上方的深色圆角块，左 22dp 琥珀应用图标，"InputSwitch · 9:41"，标题 + 一句摘要，右下"稍后 / 更新"。</dd></div>
+        <div><dt>何时出现</dt><dd>每次打开应用且检查到新版本时浮出一次，几秒后可下滑收起；之后只留通知栏。</dd></div>
+        <div><dt>优点</dt><dd>一眼就懂——"有新东西"的标准样子，学习成本为零；深色块和纸底反差最大。</dd></div>
+        <div><dt>代价</dt><dd>盖住标题卡，第一屏像被打断；容易和真正的系统通知混淆；深色块在浅色纸面里像外来物。</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ================= comparison ================= -->
+  <section class="compare" id="compare">
+    <h3>横向对比</h3>
+    <table>
+      <thead>
+        <tr><th>方案</th><th>打扰</th><th>信息量</th><th>首屏占位</th><th>能关</th><th>要改的代码</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>A 提示条</td>
+          <td data-label="打扰"><span class="dots"><i class="on"></i><i></i><i></i></span>低</td>
+          <td data-label="信息量">只有版本号</td>
+          <td data-label="首屏占位" class="num">44dp</td>
+          <td data-label="能关">是</td>
+          <td data-label="要改的代码">布局 + 记下"忽略的版本"</td>
+        </tr>
+        <tr>
+          <td>B 更新卡</td>
+          <td data-label="打扰"><span class="dots"><i class="on"></i><i class="on"></i><i></i></span>中</td>
+          <td data-label="信息量">版本 + 3 条要点</td>
+          <td data-label="首屏占位" class="num">约 230dp</td>
+          <td data-label="能关">是（折叠成 A）</td>
+          <td data-label="要改的代码">布局 + 读 Releases 的 body + 折叠状态</td>
+        </tr>
+        <tr>
+          <td>C 印章角标</td>
+          <td data-label="打扰"><span class="dots"><i class="on"></i><i></i><i></i></span>低</td>
+          <td data-label="信息量">默认零，展开 2 条</td>
+          <td data-label="首屏占位" class="num">0</td>
+          <td data-label="能关">是</td>
+          <td data-label="要改的代码">标题卡加一枚印章 + 展开面板</td>
+        </tr>
+        <tr>
+          <td>D 应用内下载</td>
+          <td data-label="打扰"><span class="dots"><i class="on"></i><i class="on"></i><i class="on"></i></span>高（用户主动触发）</td>
+          <td data-label="信息量">进度 + 大小 + 状态</td>
+          <td data-label="首屏占位" class="num">约 160dp</td>
+          <td data-label="能关">可取消</td>
+          <td data-label="要改的代码">下载服务 + 安装权限 + 进度 UI</td>
+        </tr>
+        <tr>
+          <td>E 通知样式</td>
+          <td data-label="打扰"><span class="dots"><i class="on"></i><i class="on"></i><i class="on"></i></span>高</td>
+          <td data-label="信息量">一句摘要</td>
+          <td data-label="首屏占位" class="num">浮层</td>
+          <td data-label="能关">是</td>
+          <td data-label="要改的代码">布局 + 淡出动画</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="verdict">
+      <p class="lead">我的建议：</p>
+      <ol>
+        <li><b>B 为主、A 为折叠态。</b>B 回答了"为什么值得更新"，"稍后"折成 A 又给了"别烦我"的出口；两块共用同一份数据。</li>
+        <li><b>想要更有个性、更不占地方，选 C。</b>零布局位移，和纸面键帽的语言最一致。</li>
+        <li><b>愿意多写代码走完"点更新 → 装好"，选 D。</b>它解决的不是"界面丑"，而是"还得跳浏览器"。</li>
+        <li>E 最安全也最打扰，和这套纸面风格最不搭。</li>
+      </ol>
+    </div>
+  </section>
+</div>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    document.querySelectorAll('[data-theme-btn]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        root.setAttribute('data-theme', b.dataset.themeBtn);
+        document.querySelectorAll('[data-theme-btn]').forEach(function (o) {
+          o.setAttribute('aria-pressed', String(o === b));
+        });
+      });
+    });
+
+    document.querySelectorAll('[data-dismiss]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        b.closest('.variant').setAttribute('data-dismissed', 'true');
+      });
+    });
+    document.querySelectorAll('[data-restore]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        b.closest('.variant').removeAttribute('data-dismissed');
+      });
+    });
+
+    var stamp = document.querySelector('.stamp');
+    if (stamp) {
+      stamp.addEventListener('click', function () {
+        var v = stamp.closest('.variant');
+        v.removeAttribute('data-dismissed');
+        var sheet = v.querySelector('.stamp-sheet');
+        if (sheet) sheet.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    }
+
+    // 导航高亮：标出正在看的方案
+    var links = {};
+    document.querySelectorAll('nav a').forEach(function (a) {
+      links[a.getAttribute('href').slice(1)] = a;
+    });
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (!e.isIntersecting) return;
+          Object.keys(links).forEach(function (k) { links[k].removeAttribute('aria-current'); });
+          if (links[e.target.id]) links[e.target.id].setAttribute('aria-current', 'true');
+        });
+      }, { rootMargin: '-15% 0px -70% 0px' });
+      Object.keys(links).forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) io.observe(el);
+      });
+    }
+  })();
+</script>
+</body>
+</html>
