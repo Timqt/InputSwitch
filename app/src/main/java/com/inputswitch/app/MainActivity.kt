@@ -29,6 +29,7 @@ import java.io.File
 class MainActivity : Activity() {
 
     private lateinit var stampUpdate: View
+    private lateinit var headerKeycap: LinearLayout
     private lateinit var textUpdateVersion: TextView
     private lateinit var cardUpdate: LinearLayout
     private lateinit var textUpdateTitle: TextView
@@ -77,6 +78,7 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
 
         stampUpdate = findViewById(R.id.update_stamp)
+        headerKeycap = findViewById(R.id.header_keycap)
         textUpdateVersion = findViewById(R.id.text_update_version)
         cardUpdate = findViewById(R.id.card_update)
         textUpdateTitle = findViewById(R.id.text_update_title)
@@ -402,6 +404,7 @@ class MainActivity : Activity() {
             updateIgnored.visibility = View.VISIBLE
             stampUpdate.visibility = View.VISIBLE
             stampUpdate.alpha = 0.45f
+            headerKeycap.setPadding(headerKeycap.paddingStart, headerKeycap.paddingTop, p(100), headerKeycap.paddingBottom)
         } else {
             updateIgnored.visibility = View.GONE
             if (updateTag == null) stampUpdate.visibility = View.GONE
@@ -523,6 +526,8 @@ class MainActivity : Activity() {
         updateTag?.let { textUpdateVersion.text = it.removePrefix("v") }
         stampUpdate.visibility = View.VISIBLE
         stampUpdate.alpha = 1f
+        // The stamp hangs off the corner; keep the header's own content clear of it.
+        headerKeycap.setPadding(headerKeycap.paddingStart, headerKeycap.paddingTop, p(100), headerKeycap.paddingBottom)
     }
 
     /** Tapping the stamp opens the sheet — D's download card lives inside it. */
@@ -563,6 +568,7 @@ class MainActivity : Activity() {
         cardUpdate.visibility = View.GONE
         stampUpdate.visibility = View.GONE
         updateIgnored.visibility = View.GONE
+        headerKeycap.setPadding(headerKeycap.paddingStart, headerKeycap.paddingTop, p(16), headerKeycap.paddingBottom)
         updateState = UpdateState.HIDDEN
     }
 
