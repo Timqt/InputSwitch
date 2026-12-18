@@ -405,13 +405,11 @@ class MainActivity : Activity() {
                 }
 
                 setOnClickListener {
-                    val direct = ImeSwitcher.switchTo(activity, ime.id)
-                    Toast.makeText(
-                        activity,
-                        if (direct) activity.getString(R.string.toast_switched, ime.label)
-                        else activity.getString(R.string.toast_pick_fallback),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    // The keyboard changing is the feedback; only the fallback
+                    // (which jumps to the system picker) needs a hint.
+                    if (!ImeSwitcher.switchTo(activity, ime.id)) {
+                        Toast.makeText(activity, R.string.toast_pick_fallback, Toast.LENGTH_SHORT).show()
+                    }
                     refresh()
                 }
             }

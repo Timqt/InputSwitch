@@ -63,7 +63,6 @@
     <string name="copy">复制命令</string>
     <string name="close">关闭</string>
 
-    <string name="toast_switched">已切换到 %1$s</string>
     <string name="toast_pick_fallback">请在弹出的列表中选择输入法</string>
     <string name="toast_copied">命令已复制</string>
 
@@ -80,5 +79,6 @@
     <string name="direct_on_confirm">开启并授权</string>
 
     <string name="panel_title">切换输入法</string>
+    <string name="bubble_desc">切换输入法，长按切回上一个</string>
     <string name="toast_overlay_missing">未获得悬浮窗权限，请先开启「显示在其他应用上层」</string>
 </resources>

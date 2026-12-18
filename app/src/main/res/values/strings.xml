@@ -64,7 +64,6 @@
     <string name="copy">Copy command</string>
     <string name="close">Close</string>
 
-    <string name="toast_switched">Switched to %1$s</string>
     <string name="toast_pick_fallback">Pick a keyboard in the popup</string>
     <string name="toast_copied">Command copied</string>
 
@@ -81,5 +80,6 @@
     <string name="direct_on_confirm">Turn on &amp; grant</string>
 
     <string name="panel_title">Switch keyboard</string>
+    <string name="bubble_desc">Switch keyboard — long press for the previous one</string>
     <string name="toast_overlay_missing">Overlay permission not granted — enable "Display over other apps" first</string>
 </resources>

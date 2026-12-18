@@ -63,8 +63,10 @@ object ImeSwitcher {
             if (id in result) continue
             resolveInstalled(context, pm, id)?.let { result[id] = it.copy(id = id, isCurrent = id == current) }
         }
-        return result.values
-            .sortedWith(compareByDescending<ImeInfo> { it.isCurrent }.thenBy { it.label.lowercase() })
+        // Deliberately unsorted: rows keep the system's own order so the list
+        // never shuffles under the user's finger after a switch. The current
+        // IME is highlighted, not hoisted to the top.
+        return result.values.toList()
     }
 
     /** Finds an installed IME by id via the full method list, then a PM query. */
@@ -151,6 +153,7 @@ object ImeSwitcher {
         if (canDirectSwitch(context)) {
             try {
                 Settings.Secure.putString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD, imeId)
+                refreshTile(context)
                 return true
             } catch (e: Exception) {
                 android.util.Log.e(TAG, "Direct switch failed for $imeId", e)
@@ -158,6 +161,16 @@ object ImeSwitcher {
         }
         showPicker(context)
         return false
+    }
+
+    /** A tile only re-reads its label on [TileService.onStartListening]; nudge it. */
+    private fun refreshTile(context: Context) {
+        try {
+            android.service.quicksettings.TileService.requestListeningState(
+                context, android.content.ComponentName(context, SwitchTileService::class.java)
+            )
+        } catch (_: Exception) {
+        }
     }
 
     /** Toggle between the current IME and the last non-current one. */
