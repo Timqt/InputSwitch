@@ -11,7 +11,7 @@ A tiny, open-source Android tool for **switching input methods (keyboards) in on
 
 Android's built-in switching flow is buried in system settings or takes several taps. InputSwitch gives you three fast entry points:
 
-- **Floating bubble** — a draggable bubble over any app; tap to expand a panel listing all keyboards, tap one to switch.
+- **Floating bubble** — a draggable bubble over any app; tap to expand a panel listing all keyboards, tap one to switch. Long-press it to flip straight back to the previous keyboard.
 - **Quick Settings tile** — add the tile to your notification shade; it always shows the current keyboard, and one tap cycles back to the previous keyboard.
 - **Persistent notification** — buttons for up to 3 keyboards plus a "Other…" picker action, right in the notification shade.
 
@@ -48,7 +48,7 @@ Once granted, the Direct switching row shows an on/off switch — turning it off
 
 ### Install
 
-Grab the APK from [GitHub Releases](../../releases) and install it. The APK is debug-signed for convenience.
+Grab the APK from [GitHub Releases](../../releases) and install it. Every release is signed with the same key, so newer versions install straight over older ones.
 
 ### Build from source
 
@@ -88,7 +88,7 @@ InputSwitch is ad-free and tracking-free. Its **only** network request is checki
 
 系统自带的切换入口要么藏在设置深处，要么要点好几下。InputSwitch 提供三个快速入口：
 
-- **悬浮球** —— 可拖动的悬浮球，点击展开面板列出所有输入法，点选即切。
+- **悬浮球** —— 可拖动的悬浮球，点击展开面板列出所有输入法，点选即切；长按直接切回上一个输入法。
 - **快捷设置磁贴** —— 添加到下拉通知栏，磁贴始终显示当前输入法，单击即可切回上一个输入法。
 - **常驻通知** —— 通知栏直接放置最多 3 个输入法按钮，外加一个「其他…」弹出选择器。
 
@@ -125,7 +125,7 @@ InputSwitch is ad-free and tracking-free. Its **only** network request is checki
 
 ### 安装
 
-前往 [GitHub Releases](../../releases) 下载 APK 安装即可。APK 使用 debug 签名，下载后可直接安装。
+前往 [GitHub Releases](../../releases) 下载 APK 安装即可。所有版本使用同一发布签名，新版本可直接覆盖安装升级。
 
 ### 从源码构建
 
