@@ -19,6 +19,7 @@ import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -671,7 +672,8 @@ class MainActivity : Activity() {
         val items = arrayOf(
             getString(R.string.more_adb),
             getString(R.string.root_grant),
-            getString(R.string.more_shizuku)
+            getString(R.string.more_shizuku),
+            getString(R.string.more_debug)
         )
         android.app.AlertDialog.Builder(this)
             .setItems(items) { _, which ->
@@ -694,8 +696,34 @@ class MainActivity : Activity() {
                         }
                     }
                     2 -> shizukuAction()
+                    3 -> showDebugLog()
                 }
             }
+            .show()
+    }
+
+    /** Debug log viewer: selectable text plus a one-tap copy. */
+    private fun showDebugLog() {
+        val header = "InputSwitch v${currentVersion()} · ${Build.MANUFACTURER} ${Build.MODEL}" +
+            " · API ${Build.VERSION.SDK_INT}\n\n"
+        val body = DebugLog.snapshot().ifBlank { getString(R.string.debug_log_empty) }
+        val view = TextView(this)
+        view.setText(header + body)
+        view.setTextIsSelectable(true)
+        view.typeface = Typeface.MONOSPACE
+        view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11f)
+        view.setPadding(p(16), p(12), p(16), p(12))
+        val scroll = ScrollView(this)
+        scroll.addView(view)
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.debug_log_title)
+            .setView(scroll)
+            .setPositiveButton(R.string.debug_log_copy) { _, _ ->
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("debug", view.text))
+                Toast.makeText(this, R.string.toast_copied, Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(R.string.close, null)
             .show()
     }
 

@@ -92,6 +92,10 @@
     <string name="direct_on_text">This grants WRITE_SECURE_SETTINGS (via Shizuku, Root, or the ADB command below) so every entry point switches in one tap.</string>
     <string name="direct_on_confirm">Turn on &amp; grant</string>
 
+    <string name="more_debug">Debug log</string>
+    <string name="debug_log_title">Debug log</string>
+    <string name="debug_log_copy">Copy log</string>
+    <string name="debug_log_empty">No entries yet — open a text field first, then come back.</string>
     <string name="panel_title">Switch keyboard</string>
     <string name="bubble_desc">Switch keyboard — long press for the previous one</string>
     <string name="toast_overlay_missing">Overlay permission not granted — enable "Display over other apps" first</string>

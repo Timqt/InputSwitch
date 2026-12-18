@@ -1,24 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <clipPath id="rdD"><rect width="512" height="512" rx="104"/></clipPath>
+    <clipPath id="mD"><rect width="512" height="512" rx="104"/></clipPath>
   </defs>
-  <g clip-path="url(#rdD)">
+  <g clip-path="url(#mD)">
     <rect width="512" height="512" fill="#F3EEE3"/>
     <g transform="rotate(-7 256 256)">
-      <!-- 双线外框 -->
-      <rect x="91" y="91" width="330" height="330" fill="none" stroke="#B4451F" stroke-width="5"/>
-      <!-- 章体 -->
-      <rect x="104.5" y="104.5" width="303" height="303" fill="#B4451F"/>
-      <!-- 阳刻 ⇄ (纸色) -->
-      <line x1="300" y1="238" x2="236" y2="238" stroke="#F3EEE3" stroke-width="19" stroke-linecap="round"/>
-      <path d="M208 238 L242 216 L242 260 Z" fill="#F3EEE3"/>
-      <line x1="212" y1="274" x2="276" y2="274" stroke="#F3EEE3" stroke-width="19" stroke-linecap="round"/>
-      <path d="M304 274 L270 252 L270 296 Z" fill="#F3EEE3"/>
-      <!-- 做旧缺口 -->
-      <rect x="392" y="100" width="19" height="19" fill="#F3EEE3"/>
-      <rect x="100" y="392" width="19" height="19" fill="#F3EEE3"/>
-      <!-- 落墨点 -->
+      <path d="M 330 76 H 436 V 436 H 76 V 76 H 300" fill="none" stroke="#B4451F" stroke-width="6"/>
+      <rect x="92" y="92" width="328" height="328" fill="#B4451F"/>
+      <rect x="114" y="114" width="284" height="284" fill="none" stroke="#F3EEE3" stroke-width="5"/>
+      <line x1="331" y1="234" x2="218.4" y2="234" stroke="#F3EEE3" stroke-width="20" stroke-linecap="round"/><path d="M 181 234 L 225 208.48 L 225 259.52 Z" fill="#F3EEE3"/>
+      <line x1="181" y1="278" x2="293.6" y2="278" stroke="#F3EEE3" stroke-width="20" stroke-linecap="round"/><path d="M 331 278 L 287 252.48 L 287 303.52 Z" fill="#F3EEE3"/>
+      <rect x="404" y="88" width="20" height="20" fill="#F3EEE3"/>
+      <rect x="84" y="404" width="20" height="20" fill="#F3EEE3"/>
       <circle cx="372" cy="256" r="4.5" fill="#F3EEE3"/>
+      <circle cx="146" cy="150" r="3.5" fill="#F3EEE3"/>
+      <line x1="300" y1="366" x2="320" y2="357" stroke="#F3EEE3" stroke-width="5" stroke-linecap="round"/>
     </g>
   </g>
 </svg>

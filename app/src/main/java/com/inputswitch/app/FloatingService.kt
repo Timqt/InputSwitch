@@ -61,6 +61,7 @@ class FloatingService : Service() {
                 if (active != lastImeStateLogged) {
                     lastImeStateLogged = active
                     Log.i(TAG, "IME activity: active=$active bubble=${bubble != null}")
+                    DebugLog.add("IME activity: active=$active bubble=${bubble != null}")
                 }
                 if (active && bubble == null) showBubble()
                 else if (!active && bubble != null) {
@@ -89,6 +90,7 @@ class FloatingService : Service() {
         // FGS contract: must show a notification first, we may remove it later
         // when the user only wants the floating bubble.
         startForeground(NOTIFICATION_ID, buildNotification(this))
+        DebugLog.add("service started, floating=${Prefs.floatingEnabled(this)}")
         mainHandler.post(imeWatch)
     }
 
@@ -96,6 +98,7 @@ class FloatingService : Service() {
         when (intent?.action) {
             ACTION_SET_FLOATING -> {
                 val show = intent.getBooleanExtra(EXTRA_SHOW, false)
+                DebugLog.add("set floating=$show")
                 if (show) {
                     // Every time the bubble is switched on it starts at the
                     // default spot on the left edge, so it can never end up
@@ -389,6 +392,7 @@ class FloatingService : Service() {
 
     private fun showPanel() {
         hidePanel(closing = false)
+        DebugLog.add("panel opened")
         if (!Settings.canDrawOverlays(this)) return
 
         val density = resources.displayMetrics.density
@@ -448,6 +452,7 @@ class FloatingService : Service() {
                     // right under the user's finger); only the fallback needs
                     // a hint, because it lands somewhere else.
                     if (ImeSwitcher.canDirectSwitch(context)) {
+                        DebugLog.add("switch -> ${ime.label}")
                         ImeSwitcher.switchTo(context, ime.id)
                     } else {
                         Toast.makeText(context, R.string.toast_pick_fallback, Toast.LENGTH_SHORT).show()
