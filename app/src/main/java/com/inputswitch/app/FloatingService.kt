@@ -18,6 +18,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -63,12 +64,10 @@ class FloatingService : Service() {
         }
     }
 
-    /**
-     * Whether a keyboard is up right now. Answered by [ImeWatcherService]
-     * (accessibility sees the IME window); InputMethodManager.isActive()
-     * cannot answer this from a background process.
-     */
-    private fun isImeActive(): Boolean = ImeWatcherService.imeShown
+    /** Whether a keyboard is up right now (an input field has focus). */
+    private fun isImeActive(): Boolean = runCatching {
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).isActive()
+    }.getOrDefault(false)
 
     override fun onBind(intent: Intent?): IBinder? = null
 

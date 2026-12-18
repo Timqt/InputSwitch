@@ -71,7 +71,6 @@ InputSwitch is ad-free and tracking-free. Its **only** network requests are GitH
 | `FOREGROUND_SERVICE` | Keeps the bubble / notification alive |
 | `RECEIVE_BOOT_COMPLETED` | Restores them after reboot |
 
-When the floating bubble is on, an accessibility service (`ImeWatcherService`) watches whether a keyboard window is on screen so the bubble appears only while typing. It reads window types only — `canRetrieveWindowContent` is off, so no app content is ever accessible.
 
 ### Requirements
 

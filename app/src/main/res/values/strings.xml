@@ -93,8 +93,6 @@
     <string name="direct_on_confirm">Turn on &amp; grant</string>
 
     <string name="panel_title">Switch keyboard</string>
-    <string name="ime_watcher_desc">Watches whether a keyboard is on screen so the floating bubble appears only while typing. Reads window types only, never app content.</string>
-    <string name="toast_watcher_missing">Turn on the accessibility service "InputSwitch IME watcher" first</string>
     <string name="bubble_desc">Switch keyboard — long press for the previous one</string>
     <string name="toast_overlay_missing">Overlay permission not granted — enable "Display over other apps" first</string>
 </resources>

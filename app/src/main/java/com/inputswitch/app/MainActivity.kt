@@ -136,12 +136,6 @@ class MainActivity : Activity() {
                 openOverlaySettings()
                 return@setOnCheckedChangeListener
             }
-            if (checked && !ImeWatcherService.enabled(this)) {
-                syncing = true; swFloating.isChecked = false; syncing = false
-                Toast.makeText(this, R.string.toast_watcher_missing, Toast.LENGTH_LONG).show()
-                openAccessibilitySettings()
-                return@setOnCheckedChangeListener
-            }
             Prefs.setFloating(this, checked)
             FloatingService.start(this)
             sendAction(FloatingService.ACTION_SET_FLOATING, checked)
@@ -280,13 +274,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun openAccessibilitySettings() {
-        startActivity(
-            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-    }
-
     private fun openOverlaySettings() {
         startActivity(
             Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
@@ -403,8 +390,7 @@ class MainActivity : Activity() {
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || notificationPermissionGranted()
         )
 
-        swFloating.isChecked = Prefs.floatingEnabled(this) &&
-            Settings.canDrawOverlays(this) && ImeWatcherService.enabled(this)
+        swFloating.isChecked = Prefs.floatingEnabled(this) && Settings.canDrawOverlays(this)
         swNotification.isChecked =
             Prefs.notificationEnabled(this) &&
                 (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || notificationPermissionGranted())
