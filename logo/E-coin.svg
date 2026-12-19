@@ -1,21 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
     <clipPath id="mE"><rect width="512" height="512" rx="104"/></clipPath>
+    <clipPath id="coinE"><circle cx="256" cy="256" r="150"/></clipPath>
   </defs>
   <g clip-path="url(#mE)">
     <rect width="512" height="512" fill="#F3EEE3"/>
-    <defs><clipPath id="coinE"><circle cx="256" cy="256" r="157.5"/></clipPath></defs>
-    <path d="M 94.9 349 A 186 186 0 1 1 424.6 177.4" fill="none" stroke="#F5A524" stroke-width="24" stroke-linecap="round"/>
-    <path d="M 431.4 191.9 L 442.2 158.2 L 398.6 178.4 Z" fill="#F5A524"/>
-    <circle cx="256" cy="276" r="157.5" fill="#D3C7AE"/>
+    <!-- 琥珀弧箭头: 8 点顺时针绕到 2 点 -->
+    <path d="M 86.3 354 A 196 196 0 1 1 433.6 173.2" fill="none" stroke="#F5A524" stroke-width="26" stroke-linecap="round"/>
+    <path d="M 441.2 189.5 L 448.4 153 L 408.6 171.6 Z" fill="#F5A524"/>
+    <!-- 硬币厚度 -->
+    <circle cx="256" cy="276" r="150" fill="#D3C7AE"/>
+    <!-- 左墨右琥珀 -->
     <g clip-path="url(#coinE)">
-      <circle cx="256" cy="256" r="157.5" fill="#2A2722"/>
+      <circle cx="256" cy="256" r="150" fill="#2A2722"/>
       <rect x="256" y="60" width="260" height="400" transform="rotate(8 256 256)" fill="#F5A524"/>
     </g>
-    <path d="M 150 322 L 180 196 L 210 322 M 161 274 H 199" fill="none" stroke="#F3EEE3" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- A -->
+    <path d="M 152 318 L 181 198 L 210 318 M 162.5 272 H 199.5" fill="none" stroke="#F3EEE3" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- 中 -->
     <g fill="none" stroke="#2A2722" stroke-width="18" stroke-linejoin="round" stroke-linecap="round">
-      <rect x="303" y="218" width="64" height="76"/>
-      <line x1="335" y1="188" x2="335" y2="336"/>
+      <rect x="303" y="219" width="62" height="74"/>
+      <line x1="334" y1="190" x2="334" y2="334"/>
     </g>
   </g>
 </svg>

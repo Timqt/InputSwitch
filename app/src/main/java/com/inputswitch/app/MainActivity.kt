@@ -47,6 +47,7 @@ class MainActivity : Activity() {
     private lateinit var updateIgnored: TextView
     private lateinit var pillMode: TextView
     private lateinit var btnMore: TextView
+    private lateinit var btnDebug: TextView
     private lateinit var imeContainer: LinearLayout
     private lateinit var swFloating: android.widget.Switch
     private lateinit var swNotification: android.widget.Switch
@@ -96,6 +97,7 @@ class MainActivity : Activity() {
         updateIgnored = findViewById(R.id.update_ignored)
         pillMode = findViewById(R.id.pill_mode)
         btnMore = findViewById(R.id.btn_more)
+        btnDebug = findViewById(R.id.btn_debug)
         imeContainer = findViewById(R.id.ime_container)
         swFloating = findViewById(R.id.sw_floating)
         swNotification = findViewById(R.id.sw_notification)
@@ -117,6 +119,7 @@ class MainActivity : Activity() {
         updateIgnored.setOnClickListener { restoreUpdate() }
         textCheckUpdate.setOnClickListener { checkNow(auto = false) }
         btnMore.setOnClickListener { showMoreMenu() }
+        btnDebug.setOnClickListener { showDebugLog() }
 
         // Shizuku binder may appear/authorize while we're open; keep in sync.
         Shizuku.addBinderReceivedListenerSticky { runOnUiThread { refresh() } }
@@ -672,8 +675,7 @@ class MainActivity : Activity() {
         val items = arrayOf(
             getString(R.string.more_adb),
             getString(R.string.root_grant),
-            getString(R.string.more_shizuku),
-            getString(R.string.more_debug)
+            getString(R.string.more_shizuku)
         )
         android.app.AlertDialog.Builder(this)
             .setItems(items) { _, which ->
@@ -696,7 +698,6 @@ class MainActivity : Activity() {
                         }
                     }
                     2 -> shizukuAction()
-                    3 -> showDebugLog()
                 }
             }
             .show()

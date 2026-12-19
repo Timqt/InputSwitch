@@ -75,22 +75,44 @@
             android:layout_height="wrap_content"
             android:columnCount="2" />
 
-        <TextView
-            android:id="@+id/btn_more"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="end"
             android:layout_marginTop="10dp"
-            android:background="@drawable/bg_keycap_small_ripple"
-            android:clickable="true"
-            android:focusable="true"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:paddingTop="10dp"
-            android:paddingBottom="13dp"
-            android:text="@string/more"
-            android:textColor="@color/fg"
-            android:textSize="13sp" />
+            android:gravity="end"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/btn_debug"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_keycap_small_ripple"
+                android:clickable="true"
+                android:focusable="true"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="13dp"
+                android:text="@string/more_debug"
+                android:textColor="@color/muted"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/btn_more"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:background="@drawable/bg_keycap_small_ripple"
+                android:clickable="true"
+                android:focusable="true"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="13dp"
+                android:text="@string/more"
+                android:textColor="@color/fg"
+                android:textSize="13sp" />
+        </LinearLayout>
 
         <TextView
             style="@style/SectionTitle"

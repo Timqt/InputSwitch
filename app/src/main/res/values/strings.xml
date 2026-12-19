@@ -45,7 +45,7 @@
     <string name="current_tag">current</string>
 
     <string name="sw_floating">Floating bubble</string>
-    <string name="sw_floating_desc">Shows only while a keyboard is up; long press flips back</string>
+    <string name="sw_floating_desc">Draggable bubble over any app; long press flips back</string>
     <string name="sw_notification">Persistent notification</string>
     <string name="sw_notification_desc">Switch buttons in the notification shade</string>
 

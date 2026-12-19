@@ -44,7 +44,7 @@
     <string name="current_tag">当前</string>
 
     <string name="sw_floating">悬浮球</string>
-    <string name="sw_floating_desc">只在键盘弹出时出现，长按切回上一个</string>
+    <string name="sw_floating_desc">可拖动贴边收缩，长按切回上一个</string>
     <string name="sw_notification">常驻通知</string>
     <string name="sw_notification_desc">在通知栏放置切换按钮</string>
 
