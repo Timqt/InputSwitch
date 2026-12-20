@@ -80,11 +80,10 @@
     <string name="toast_pick_fallback">Pick a keyboard in the popup</string>
     <string name="toast_copied">Command copied</string>
 
-    <string name="panel_picker_row">More keyboards…</string>
-
     <string name="notif_channel_name">Input method switcher</string>
     <string name="notif_current">Current: %1$s</string>
     <string name="notif_action_picker">Other…</string>
+    <string name="notif_action_pick">Choose keyboard…</string>
     <string name="more">More</string>
     <string name="more_adb">ADB grant (guide)</string>
     <string name="more_shizuku">Shizuku authorization</string>

@@ -70,9 +70,6 @@ class MainActivity : Activity() {
     /** One auto update check per process launch. */
     private var checking = false
 
-    /** Set when launched with EXTRA_SHOW_PICKER; consumed once the window has focus. */
-    private var pendingPicker = false
-
     private fun p(dp: Int): Int = (dp * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -141,7 +138,7 @@ class MainActivity : Activity() {
                 return@setOnCheckedChangeListener
             }
             Prefs.setFloating(this, checked)
-            FloatingService.start(this)
+            if (checked) FloatingService.start(this)
             sendAction(FloatingService.ACTION_SET_FLOATING, checked)
         }
 
@@ -155,7 +152,7 @@ class MainActivity : Activity() {
                 return@setOnCheckedChangeListener
             }
             Prefs.setNotification(this, checked)
-            FloatingService.start(this)
+            if (checked) FloatingService.start(this)
             sendAction(FloatingService.ACTION_SET_NOTIFICATION, checked)
         }
     }
@@ -308,32 +305,6 @@ class MainActivity : Activity() {
         // Ground-truth IME list via Shizuku when available (some ROMs filter
         // the standard list); re-render once it lands.
         ImeSwitcher.refreshAuthoritativeList(this) { runOnUiThread { refresh() } }
-        // Fresh instance launched from a background entry point (QS tile,
-        // notification): open the system picker once this window has focus.
-        if (intent?.getBooleanExtra(EXTRA_SHOW_PICKER, false) == true) {
-            intent.removeExtra(EXTRA_SHOW_PICKER)
-            pendingPicker = true
-            consumePendingPicker()
-        }
-    }
-
-    /** Opens the system picker when both pending and focused; otherwise waits. */
-    private fun consumePendingPicker() {
-        if (!pendingPicker || !hasWindowFocus()) return
-        pendingPicker = false
-        // Give the window a moment to register as the IME client after focus;
-        // asking too early makes IMMS silently drop the picker request.
-        window.decorView.postDelayed({ ImeSwitcher.showPicker(this) }, 300)
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        if (intent.getBooleanExtra(EXTRA_SHOW_PICKER, false)) {
-            intent.removeExtra(EXTRA_SHOW_PICKER)
-            pendingPicker = true
-            consumePendingPicker()
-        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -342,7 +313,6 @@ class MainActivity : Activity() {
             // Regaining focus can mean a long time has passed (shade over the app
             // does not pause us); re-sync the permission statuses and IME list.
             refresh()
-            consumePendingPicker()
         }
     }
 
@@ -650,6 +620,12 @@ class MainActivity : Activity() {
 
     // ---- Grant / revoke flows ----------------------------------------------
 
+    /** After the direct-switch permission changed: the notification's buttons depend on it. */
+    private fun onDirectSwitchChanged() {
+        SwitchReceiver.refreshNotification(this)
+        refresh()
+    }
+
     private fun tryGrantViaShizuku() {
         ShizukuHelper.grantSelf(this) { ok ->
             runOnUiThread {
@@ -658,7 +634,7 @@ class MainActivity : Activity() {
                     getString(if (ok) R.string.toast_shizuku_granted else R.string.toast_shizuku_failed),
                     Toast.LENGTH_SHORT
                 ).show()
-                refresh()
+                onDirectSwitchChanged()
             }
         }
     }
@@ -694,7 +670,7 @@ class MainActivity : Activity() {
                                 getString(if (ok) R.string.toast_root_granted else R.string.toast_root_failed),
                                 Toast.LENGTH_SHORT
                             ).show()
-                            refresh()
+                            if (ok) onDirectSwitchChanged() else refresh()
                         }
                     }
                     2 -> shizukuAction()
@@ -748,22 +724,12 @@ class MainActivity : Activity() {
 
     private fun doGrantDirect() {
         when {
-            ShizukuHelper.running() && ShizukuHelper.permitted() ->
-                ShizukuHelper.grantSelf(this) { ok ->
-                    runOnUiThread {
-                        Toast.makeText(
-                            this,
-                            getString(if (ok) R.string.toast_shizuku_granted else R.string.toast_shizuku_failed),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        refresh()
-                    }
-                }
+            ShizukuHelper.running() && ShizukuHelper.permitted() -> tryGrantViaShizuku()
             else -> {
                 val ok = RootHelper.grantSelf(this)
                 if (ok) {
                     Toast.makeText(this, R.string.toast_root_granted, Toast.LENGTH_SHORT).show()
-                    refresh()
+                    onDirectSwitchChanged()
                 } else {
                     showAdbCommand(
                         R.string.adb_guide_title,
@@ -786,14 +752,14 @@ class MainActivity : Activity() {
                             ),
                             Toast.LENGTH_SHORT
                         ).show()
-                        refresh()
+                        onDirectSwitchChanged()
                     }
                 }
             else -> {
                 val ok = RootHelper.revokeSelf(this)
                 if (ok) {
                     Toast.makeText(this, R.string.toast_direct_off, Toast.LENGTH_SHORT).show()
-                    refresh()
+                    onDirectSwitchChanged()
                 } else {
                     showAdbCommand(
                         R.string.adb_revoke_title,
@@ -819,8 +785,6 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        const val EXTRA_SHOW_PICKER = "show_picker"
-
         private var autoCheckDone = false
     }
 }

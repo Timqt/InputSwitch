@@ -9,8 +9,8 @@ import android.service.quicksettings.TileService
 
 /**
  * Quick Settings tile. Tap: cycle between the last two keyboards when direct
- * switching is authorized; otherwise open the app, which shows the picker.
- * The tile label always shows the current keyboard.
+ * switching is authorized; otherwise pop the system picker. The tile label
+ * always shows the current keyboard.
  */
 class SwitchTileService : TileService() {
 
@@ -28,9 +28,8 @@ class SwitchTileService : TileService() {
         if (ImeSwitcher.canDirectSwitch(this)) {
             ImeSwitcher.cycle(this)
         } else {
-            val intent = Intent(this, MainActivity::class.java)
+            val intent = Intent(this, PickerActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .putExtra(MainActivity.EXTRA_SHOW_PICKER, true)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startActivityAndCollapse(
                     PendingIntent.getActivity(

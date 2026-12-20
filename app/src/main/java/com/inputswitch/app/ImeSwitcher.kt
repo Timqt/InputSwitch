@@ -14,8 +14,10 @@ import android.view.inputmethod.InputMethodManager
  *
  * Two modes:
  *  - Direct switch: writes [Settings.Secure.DEFAULT_INPUT_METHOD]; needs the
- *    WRITE_SECURE_SETTINGS permission granted once via ADB.
+ *    WRITE_SECURE_SETTINGS permission granted once via ADB, Root or Shizuku.
  *  - Fallback: shows the system IME picker dialog (no permission required).
+ *    It only appears for the focused window, hence the [PickerActivity]
+ *    trampoline for the background entry points.
  */
 object ImeSwitcher {
 
@@ -190,7 +192,11 @@ object ImeSwitcher {
     private fun otherIme(context: Context, current: String): ImeInfo? =
         enabledImes(context).firstOrNull { it.id != current }
 
-    /** Shows the system IME picker; the no-permission fallback path. */
+    /**
+     * Shows the system IME picker; the no-permission fallback path. The system
+     * only honors this from the focused window, so from a background entry
+     * point use [openPicker] instead.
+     */
     fun showPicker(context: Context): Boolean = try {
         imm(context).showInputMethodPicker()
         true
@@ -199,22 +205,11 @@ object ImeSwitcher {
         false
     }
 
-    /**
-     * Switch from a background entry point (notification button, QS tile,
-     * floating panel). Direct switching works anywhere; the system picker,
-     * however, is only shown to the focused window (Android 12+), so without
-     * the direct-switch permission we bring the app to the front instead and
-     * let [MainActivity] open the picker once it has focus.
-     */
-    fun switchOrOpenPicker(context: Context, imeId: String) {
-        if (canDirectSwitch(context)) {
-            switchTo(context, imeId)
-            return
-        }
+    /** System picker from a background entry point (bubble, notification, QS tile). */
+    fun openPicker(context: Context) {
         context.startActivity(
-            android.content.Intent(context, MainActivity::class.java)
+            android.content.Intent(context, PickerActivity::class.java)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                .putExtra(MainActivity.EXTRA_SHOW_PICKER, true)
         )
     }
 }

@@ -79,11 +79,10 @@
     <string name="toast_pick_fallback">请在弹出的列表中选择输入法</string>
     <string name="toast_copied">命令已复制</string>
 
-    <string name="panel_picker_row">更多输入法…</string>
-
     <string name="notif_channel_name">输入法切换</string>
     <string name="notif_current">当前：%1$s</string>
     <string name="notif_action_picker">其他…</string>
+    <string name="notif_action_pick">选择输入法…</string>
     <string name="more">更多</string>
     <string name="more_adb">ADB 授权（引导）</string>
     <string name="more_shizuku">Shizuku 授权</string>

@@ -47,13 +47,25 @@
             </intent-filter>
         </activity>
 
-        <!-- Invisible helper: closes the shade and shows the switcher panel -->
+        <!-- Invisible helper: the system IME picker only appears for a focused window -->
         <activity
-            android:name=".SwitchPanelActivity"
+            android:name=".PickerActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleInstance"
             android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Invisible one-shot: briefly takes focus so the system closes its IME picker.
+             Its own process: the input method client is per process, and only a
+             different client unbinds the trampoline's. -->
+        <activity
+            android:name=".FocusHandoffActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:process=":handoff"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 

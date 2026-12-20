@@ -1,6 +1,7 @@
 package com.inputswitch.app
 
 import android.annotation.SuppressLint
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,6 +10,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -34,6 +36,8 @@ import android.widget.Toast
  * nearest screen edge, tucked mostly off-screen so only a grab sliver shows.
  * Tapping the sliver slides the bubble back out and opens the panel; once the
  * panel closes the bubble tucks itself back to the edge after a short idle.
+ * While direct switching is not authorized the panel could not switch
+ * anything, so a tap goes straight to the system picker instead.
  */
 class FloatingService : Service() {
 
@@ -43,6 +47,10 @@ class FloatingService : Service() {
 
     private var docked = false
     private var dockSide = SIDE_LEFT
+
+    /** downTime of the gesture whose touch outside closed the panel, so a tap
+     *  on the bubble closes the panel instead of closing and reopening it. */
+    private var panelClosedBy = 0L
 
     // After a tap slides the bubble out, it tucks back to the edge when
     // nothing is touched for AUTO_DOCK_DELAY_MS.
@@ -54,13 +62,10 @@ class FloatingService : Service() {
     override fun onCreate() {
         super.onCreate()
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL_ID, getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_DEFAULT)
         )
-        // FGS contract: must show a notification first, we may remove it later
-        // when the user only wants the floating bubble.
-        startForeground(NOTIFICATION_ID, buildNotification(this))
+        syncForeground()
         DebugLog.add("service started, floating=${Prefs.floatingEnabled(this)}")
         if (Prefs.floatingEnabled(this)) {
             resetBubblePosition()
@@ -82,28 +87,49 @@ class FloatingService : Service() {
                     showBubble()
                 } else {
                     hideBubble()
-                    if (!Prefs.notificationEnabled(this)) stopSelf()
                 }
             }
-            ACTION_SHOW_PANEL -> showPanel()
-            ACTION_SET_NOTIFICATION -> {
-                if (intent.getBooleanExtra(EXTRA_SHOW, false)) {
-                    startForeground(NOTIFICATION_ID, buildNotification(this))
-                } else {
-                    stopForeground(Service.STOP_FOREGROUND_REMOVE)
-                    if (!Prefs.floatingEnabled(this)) stopSelf()
-                }
-            }
-            ACTION_REFRESH -> {
-                if (Prefs.notificationEnabled(this)) startForeground(NOTIFICATION_ID, buildNotification(this))
-            }
+        }
+        if (!Prefs.floatingEnabled(this) && !Prefs.notificationEnabled(this)) {
+            // Both switches are off: nothing is left for the service to do.
+            stopSelf()
+        } else {
+            syncForeground()
         }
         return START_STICKY
     }
 
+    /**
+     * Foreground — with its notification — exactly while the notification
+     * switch is on. Every start may come from startForegroundService(), which
+     * obliges us to call startForeground() even with the notification off; it
+     * is dropped again right after, so the bubble alone never drags a
+     * notification along. When the process died in that bubble-only state the
+     * system restarts the service from the background, where Android 12+
+     * refuses startForeground(): there is no contract to honour then, the
+     * bubble keeps the process visible by itself, and a notification the user
+     * did switch on is posted the plain way so it does not vanish.
+     */
+    private fun syncForeground() {
+        val notification = buildNotification(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                startForeground(NOTIFICATION_ID, notification)
+            } catch (_: ForegroundServiceStartNotAllowedException) {
+                if (Prefs.notificationEnabled(this)) {
+                    getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
+                }
+                return
+            }
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+        if (!Prefs.notificationEnabled(this)) stopForeground(Service.STOP_FOREGROUND_REMOVE)
+    }
+
     override fun onDestroy() {
+        hidePanel()
         cancelAutoDock()
-        hidePanel(closing = false)
         hideBubble()
         super.onDestroy()
     }
@@ -306,20 +332,20 @@ class FloatingService : Service() {
                         // Any drop docks: snap to the nearest edge and tuck
                         // most of the bar off-screen, leaving a small sliver.
                         dockNearest(v)
-                    } else if (wasDocked) {
-                        docked = false
-                        Prefs.setBubbleDock(this@FloatingService, false, dockSide)
-                        // Slide fully on screen near the same edge and restore
-                        // the circle size — staying at the edge coordinate with
-                        // the smaller size would look like a deformed sliver.
-                        val margin = dp(12)
-                        params.x = if (dockSide == SIDE_LEFT) margin
-                        else resources.displayMetrics.widthPixels - bubbleSizePx() - margin
-                        Prefs.setBubblePos(this@FloatingService, params.x, params.y)
-                        applyBubbleLook(v)
-                        showPanel()
                     } else {
-                        togglePanel()
+                        if (wasDocked) {
+                            docked = false
+                            Prefs.setBubbleDock(this@FloatingService, false, dockSide)
+                            // Slide fully on screen near the same edge and restore
+                            // the circle size — staying at the edge coordinate with
+                            // the smaller size would look like a deformed sliver.
+                            val margin = dp(12)
+                            params.x = if (dockSide == SIDE_LEFT) margin
+                            else resources.displayMetrics.widthPixels - bubbleSizePx() - margin
+                            Prefs.setBubblePos(this@FloatingService, params.x, params.y)
+                            applyBubbleLook(v)
+                        }
+                        onBubbleTapped(event.downTime)
                     }
                     true
                 }
@@ -360,12 +386,37 @@ class FloatingService : Service() {
 
     // ---- Expanding panel --------------------------------------------------
 
-    private fun togglePanel() {
-        if (panel != null) hidePanel() else showPanel()
+    /**
+     * A tap that stayed put. The panel watches for touches outside itself, so
+     * an open panel is closed by this very press — the one on the bubble. Such
+     * a tap is spent: it only restarts the idle countdown, which the same
+     * press cancelled on its way down.
+     */
+    private fun onBubbleTapped(downTime: Long) {
+        when {
+            panel != null -> hidePanel()
+            downTime == panelClosedBy -> onUserActivity()
+            else -> onBubbleTap()
+        }
+    }
+
+    /**
+     * Tap: with direct switching authorized the panel is a real switcher.
+     * Without it no row could do what it says, so go straight to the system
+     * picker, which nothing of ours closes — hence the bubble tucks away on
+     * its own instead of waiting for a panel to close.
+     */
+    private fun onBubbleTap() {
+        if (ImeSwitcher.canDirectSwitch(this)) {
+            showPanel()
+        } else {
+            onUserActivity()
+            ImeSwitcher.openPicker(this)
+        }
     }
 
     private fun showPanel() {
-        hidePanel(closing = false)
+        removePanel()
         DebugLog.add("panel opened")
         if (!Settings.canDrawOverlays(this)) return
 
@@ -422,16 +473,8 @@ class FloatingService : Service() {
                     })
                 }
                 setOnClickListener {
-                    // A direct switch is its own feedback (the keyboard changes
-                    // right under the user's finger); only the fallback needs
-                    // a hint, because it lands somewhere else.
-                    if (ImeSwitcher.canDirectSwitch(context)) {
-                        DebugLog.add("switch -> ${ime.label}")
-                        ImeSwitcher.switchTo(context, ime.id)
-                    } else {
-                        Toast.makeText(context, R.string.toast_pick_fallback, Toast.LENGTH_SHORT).show()
-                        ImeSwitcher.switchOrOpenPicker(context, ime.id)
-                    }
+                    DebugLog.add("switch -> ${ime.label}")
+                    ImeSwitcher.switchTo(context, ime.id)
                     refreshNotification()
                     hidePanel()
                 }
@@ -439,24 +482,6 @@ class FloatingService : Service() {
             box.addView(row, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = pad(10) })
-        }
-
-        if (!ImeSwitcher.canDirectSwitch(context)) {
-            box.addView(TextView(context).apply {
-                text = getString(R.string.panel_picker_row)
-                setTextColor(context.getColor(R.color.muted))
-                textSize = 13f
-                setPadding(pad(14), pad(8), pad(14), pad(8))
-                setOnClickListener {
-                    // Picker can't open from an overlay window; use the app front door.
-                    context.startActivity(
-                        android.content.Intent(context, MainActivity::class.java)
-                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                            .putExtra(MainActivity.EXTRA_SHOW_PICKER, true)
-                    )
-                    hidePanel()
-                }
-            })
         }
 
         val scrollable = imes.size > 5
@@ -473,7 +498,7 @@ class FloatingService : Service() {
         val ph = content.measuredHeight
         val screenW = resources.displayMetrics.widthPixels
         val screenH = resources.displayMetrics.heightPixels
-        val bp = bubble?.layoutParams as? WindowManager.LayoutParams
+        val bp = bubble?.layoutParams as? WindowManager.LayoutParams ?: return
 
         val params = WindowManager.LayoutParams(
             pw,
@@ -485,20 +510,16 @@ class FloatingService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            if (bp != null) {
-                val onLeft = bp.x + bp.width / 2 < screenW / 2
-                x = if (onLeft) bp.x + bp.width + pad(12) else bp.x - pad(12) - pw
-                y = bp.y + bp.height / 2 - ph / 2
-            } else {
-                x = (screenW - pw) / 2
-                y = (screenH - ph) / 2
-            }
+            val onLeft = bp.x + bp.width / 2 < screenW / 2
+            x = if (onLeft) bp.x + bp.width + pad(12) else bp.x - pad(12) - pw
+            y = bp.y + bp.height / 2 - ph / 2
             x = x.coerceIn(pad(8), maxOf(pad(8), screenW - pw - pad(8)))
             y = y.coerceIn(pad(8), maxOf(pad(8), screenH - ph - pad(8)))
         }
 
         content.setOnTouchListener { _, event ->
             if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) {
+                panelClosedBy = event.downTime
                 hidePanel()
                 true
             } else false
@@ -509,15 +530,17 @@ class FloatingService : Service() {
             panel = content
         } catch (_: Exception) {
         }
+    }
+
+    /** Closing the panel is user activity: the bubble tucks away after a short idle. */
+    private fun hidePanel() {
+        removePanel()
         onUserActivity()
     }
 
-    private fun hidePanel(closing: Boolean = true) {
+    private fun removePanel() {
         panel?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         panel = null
-        // A panel opened from the notification must not keep the service alive.
-        if (closing && !Prefs.floatingEnabled(this) && !Prefs.notificationEnabled(this)) stopSelf()
-        if (closing) onUserActivity()
     }
 
     private fun refreshNotification() {
@@ -534,9 +557,7 @@ class FloatingService : Service() {
         const val NOTIFICATION_ID = 1001
         const val CHANNEL_ID = "switcher"
         const val ACTION_SET_FLOATING = "com.inputswitch.app.action.SET_FLOATING"
-        const val ACTION_SHOW_PANEL = "com.inputswitch.app.action.SHOW_PANEL"
         const val ACTION_SET_NOTIFICATION = "com.inputswitch.app.action.SET_NOTIFICATION"
-        const val ACTION_REFRESH = "com.inputswitch.app.action.REFRESH"
         const val EXTRA_SHOW = "show"
 
         const val SIDE_LEFT = 0
@@ -553,32 +574,9 @@ class FloatingService : Service() {
 
         fun buildNotification(context: Context): Notification {
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            // Authorized: a broadcast switches instantly. Otherwise the buttons
-            // open an invisible activity that closes the shade and pops the
-            // floating panel, so the tap never lands the user in the app.
-            val direct = ImeSwitcher.canDirectSwitch(context)
-            val switchIntent = { id: String, code: Int ->
-                if (direct) {
-                    PendingIntent.getBroadcast(
-                        context, code,
-                        Intent(context, SwitchReceiver::class.java)
-                            .setAction(SwitchReceiver.ACTION_SWITCH)
-                            .putExtra(SwitchReceiver.EXTRA_IME_ID, id),
-                        flags
-                    )
-                } else {
-                    PendingIntent.getActivity(
-                        context, code,
-                        Intent(context, SwitchPanelActivity::class.java)
-                            .setAction(SwitchReceiver.ACTION_SWITCH)
-                            .putExtra(SwitchReceiver.EXTRA_IME_ID, id),
-                        flags
-                    )
-                }
-            }
             val pickerIntent = PendingIntent.getActivity(
                 context, 99,
-                Intent(context, SwitchPanelActivity::class.java).setAction(SwitchReceiver.ACTION_PICKER),
+                Intent(context, PickerActivity::class.java),
                 flags
             )
             val openApp = PendingIntent.getActivity(
@@ -596,10 +594,22 @@ class FloatingService : Service() {
                 .setShowWhen(false)
                 .setCategory(Notification.CATEGORY_SYSTEM)
 
-            ImeSwitcher.enabledImes(context).take(3).forEachIndexed { index, ime ->
-                builder.addAction(0, ime.label, switchIntent(ime.id, index))
+            if (ImeSwitcher.canDirectSwitch(context)) {
+                // Authorized: a broadcast switches instantly.
+                ImeSwitcher.enabledImes(context).take(3).forEachIndexed { index, ime ->
+                    builder.addAction(0, ime.label, PendingIntent.getBroadcast(
+                        context, index,
+                        Intent(context, SwitchReceiver::class.java)
+                            .setAction(SwitchReceiver.ACTION_SWITCH)
+                            .putExtra(SwitchReceiver.EXTRA_IME_ID, ime.id),
+                        flags
+                    ))
+                }
+                builder.addAction(0, context.getString(R.string.notif_action_picker), pickerIntent)
+            } else {
+                // No row could switch to the keyboard it names; one honest button.
+                builder.addAction(0, context.getString(R.string.notif_action_pick), pickerIntent)
             }
-            builder.addAction(0, context.getString(R.string.notif_action_picker), pickerIntent)
             return builder.build()
         }
 
