@@ -1,22 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher foreground (design B): one keycap split white/amber, toggle knob on the seam.
+     Artwork stays inside the 66dp adaptive-icon safe circle (farthest corner 32.6dp from centre). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:translateX="18"
-        android:translateY="18"
-        android:scaleX="3"
-        android:scaleY="3">
-        <path
-            android:fillColor="#2A2722"
-            android:fillType="evenOdd"
-            android:pathData="M3,5.5 H21 A2.5,2.5 0 0 1 23.5,8 V16 A2.5,2.5 0 0 1 21,18.5 H3 A2.5,2.5 0 0 1 0.5,16 V8 A2.5,2.5 0 0 1 3,5.5 Z
-                M3.2,8.5 h1.6 v1.6 h-1.6 Z M5.6,8.5 h1.6 v1.6 h-1.6 Z M8,8.5 h1.6 v1.6 h-1.6 Z M10.4,8.5 h1.6 v1.6 h-1.6 Z
-                M12.8,8.5 h1.6 v1.6 h-1.6 Z M15.2,8.5 h1.6 v1.6 h-1.6 Z M17.6,8.5 h1.6 v1.6 h-1.6 Z M20,8.5 h1.6 v1.6 h-1.6 Z
-                M3.2,11 h1.6 v1.6 h-1.6 Z M5.6,11 h1.6 v1.6 h-1.6 Z M8,11 h1.6 v1.6 h-1.6 Z M10.4,11 h1.6 v1.6 h-1.6 Z
-                M12.8,11 h1.6 v1.6 h-1.6 Z M15.2,11 h1.6 v1.6 h-1.6 Z M17.6,11 h1.6 v1.6 h-1.6 Z M20,11 h1.6 v1.6 h-1.6 Z
-                M7,13.5 h10 v1.6 h-10 Z" />
-    </group>
+    <!-- 键帽厚度 -->
+    <path android:fillColor="#D3C7AE" android:pathData="M 41.5,30 H 66.5 A 13.5,13.5 0 0 1 80,43.5 V 68.5 A 13.5,13.5 0 0 1 66.5,82 H 41.5 A 13.5,13.5 0 0 1 28,68.5 V 43.5 A 13.5,13.5 0 0 1 41.5,30 Z" />
+    <!-- 键面：纸白底 + 琥珀下半 -->
+    <path android:fillColor="#FFFDF8" android:pathData="M 41.5,26 H 66.5 A 13.5,13.5 0 0 1 80,39.5 V 64.5 A 13.5,13.5 0 0 1 66.5,78 H 41.5 A 13.5,13.5 0 0 1 28,64.5 V 39.5 A 13.5,13.5 0 0 1 41.5,26 Z" />
+    <path android:fillColor="#F5A524" android:pathData="M 28,64.12 L 80,39.88 V 64.5 A 13.5,13.5 0 0 1 66.5,78 H 41.5 A 13.5,13.5 0 0 1 28,64.5 Z" />
+    <!-- 斜缝 -->
+    <path android:fillColor="#2A2722" android:pathData="M 28,62.77 L 80,38.53 L 80,41.23 L 28,65.47 Z" />
+    <!-- 拨块（圆头粗线）与纸色圆钮 -->
+    <path android:strokeColor="#2A2722" android:strokeWidth="7.65" android:strokeLineCap="round" android:pathData="M 59.13,49.61 L 68.28,45.34" />
+    <path android:fillColor="#F3EEE3" android:pathData="M 66.14,45.34 a 2.14,2.14 0 1,0 4.28,0 a 2.14,2.14 0 1,0 -4.28,0 Z" />
 </vector>
