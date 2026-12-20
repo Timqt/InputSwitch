@@ -48,6 +48,12 @@ class FloatingService : Service() {
     private var docked = false
     private var dockSide = SIDE_LEFT
 
+    /** MainActivity is in front: the bubble tucks to the edge so it never
+     *  covers the app's own cards. */
+    private var appInFront = false
+    /** The tuck was ours, not the user's, so leaving the app undoes it. */
+    private var tuckedForApp = false
+
     /** downTime of the gesture whose touch outside closed the panel, so a tap
      *  on the bubble closes the panel instead of closing and reopening it. */
     private var panelClosedBy = 0L
@@ -89,6 +95,7 @@ class FloatingService : Service() {
                     hideBubble()
                 }
             }
+            ACTION_APP_IN_FRONT -> setAppInFront(intent.getBooleanExtra(EXTRA_SHOW, false))
         }
         if (!Prefs.floatingEnabled(this) && !Prefs.notificationEnabled(this)) {
             // Both switches are off: nothing is left for the service to do.
@@ -169,6 +176,43 @@ class FloatingService : Service() {
         dockSide = side
         Prefs.setBubbleDock(this, true, side)
         applyDockedLook(view, side)
+    }
+
+    // ---- Own app in front -------------------------------------------------
+
+    /**
+     * The bubble's default spot sits right on top of the permission keycaps, so
+     * while MainActivity is in front the bubble tucks into its edge sliver — it
+     * stays visible and tappable, it just stops covering the app's own text.
+     * Leaving the app puts it back where the user had it. A touch on the bubble
+     * gives up that ownership: from then on the bubble is wherever the user
+     * left it.
+     */
+    private fun setAppInFront(inFront: Boolean) {
+        if (appInFront == inFront) return
+        appInFront = inFront
+        DebugLog.add("app in front=$inFront")
+        val view = bubble ?: return
+        if (panel != null) return
+        if (inFront) {
+            if (!docked) {
+                tuckedForApp = true
+                dockNearest(view)
+            }
+        } else if (tuckedForApp) {
+            tuckedForApp = false
+            untuckBubble(view)
+        }
+    }
+
+    /** Undo the in-app tuck: back to the saved spot, fully visible. */
+    private fun untuckBubble(view: View) {
+        docked = false
+        Prefs.setBubbleDock(this, false, dockSide)
+        val params = view.layoutParams as WindowManager.LayoutParams
+        params.x = Prefs.bubbleX(this)
+        params.y = Prefs.bubbleY(this)
+        applyBubbleLook(view)
     }
 
     // ---- Floating bubble -------------------------------------------------
@@ -299,6 +343,8 @@ class FloatingService : Service() {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     cancelAutoDock()
+                    // The user owns the bubble from here on.
+                    tuckedForApp = false
                     wasDocked = docked
                     docked = false
                     downX = event.rawX; downY = event.rawY
@@ -363,6 +409,10 @@ class FloatingService : Service() {
 
         wm.addView(view, params)
         bubble = view
+        if (appInFront && !docked) {
+            tuckedForApp = true
+            dockNearest(view)
+        }
         DebugLog.add("bubble shown")
     }
 
@@ -558,6 +608,7 @@ class FloatingService : Service() {
         const val CHANNEL_ID = "switcher"
         const val ACTION_SET_FLOATING = "com.inputswitch.app.action.SET_FLOATING"
         const val ACTION_SET_NOTIFICATION = "com.inputswitch.app.action.SET_NOTIFICATION"
+        const val ACTION_APP_IN_FRONT = "com.inputswitch.app.action.APP_IN_FRONT"
         const val EXTRA_SHOW = "show"
 
         const val SIDE_LEFT = 0

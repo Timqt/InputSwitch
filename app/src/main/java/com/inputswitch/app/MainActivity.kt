@@ -140,6 +140,10 @@ class MainActivity : Activity() {
             Prefs.setFloating(this, checked)
             if (checked) FloatingService.start(this)
             sendAction(FloatingService.ACTION_SET_FLOATING, checked)
+            // A fresh service instance starts out unaware of this screen, so
+            // say again that we are in front — otherwise the new bubble would
+            // land on top of the permission keycaps again.
+            if (checked) sendAction(FloatingService.ACTION_APP_IN_FRONT, true)
         }
 
         swNotification.setOnCheckedChangeListener { _, checked ->
@@ -305,6 +309,14 @@ class MainActivity : Activity() {
         // Ground-truth IME list via Shizuku when available (some ROMs filter
         // the standard list); re-render once it lands.
         ImeSwitcher.refreshAuthoritativeList(this) { runOnUiThread { refresh() } }
+        // The bubble's default spot covers the permission keycaps, so it tucks
+        // into its edge sliver for as long as this screen is in front.
+        sendAction(FloatingService.ACTION_APP_IN_FRONT, true)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        sendAction(FloatingService.ACTION_APP_IN_FRONT, false)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
