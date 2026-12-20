@@ -17,16 +17,21 @@
         <!-- C: rubber-stamp badge on the header corner; D: the card it opens -->
         <include layout="@layout/update_card" android:id="@+id/card_update" />
 
-        <!-- Header keycap (the stamp sits on its corner) -->
+        <!-- Header keycap (the stamp sits on its corner). The keycap is pushed
+             24dp down inside this frame and the stamp is placed 8dp from the
+             frame's top, so the badge hangs 16dp over the keycap's corner while
+             every pixel of it — rotation included — stays inside the frame and
+             below the status bar. With negative margins the frame clipped the
+             badge even with clipChildren/clipToPadding set to false (MuMu). -->
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp">
+            android:layout_height="wrap_content">
 
             <LinearLayout
                 android:id="@+id/header_keycap"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingStart="16dp"
