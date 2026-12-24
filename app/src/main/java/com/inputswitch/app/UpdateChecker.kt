@@ -1,5 +1,6 @@
 package com.inputswitch.app
 
+import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -9,14 +10,10 @@ import java.net.URL
  */
 object UpdateChecker {
 
-    const val REPO = "Timqt/InputSwitch"
-    private const val API = "https://api.github.com/repos/$REPO/releases/latest"
+    private const val API = "https://api.github.com/repos/Timqt/InputSwitch/releases/latest"
 
     /** What the update flow needs, fetched in one request. */
     data class ReleaseInfo(val tagName: String, val apkUrl: String?, val notes: String?)
-
-    /** Release page of the latest version (opens in the browser). */
-    fun latestReleasePage(): String = "https://github.com/$REPO/releases/latest"
 
     /**
      * Fetches the latest release: tag name, the first ".apk" asset's download
@@ -34,22 +31,36 @@ object UpdateChecker {
             conn.readTimeout = 5000
             conn.setRequestProperty("Accept", "application/vnd.github+json")
             conn.setRequestProperty("User-Agent", "InputSwitch-app")
-            val body = if (conn.responseCode == 200) {
-                conn.inputStream.bufferedReader().readText()
-            } else {
+            if (conn.responseCode != 200) {
                 null
-            }
-            if (body == null) null
-            else {
-                val tag = tagOf(body) ?: return null
+            } else {
+                val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                val tag = json.optString("tag_name").takeIf { it.isNotBlank() }
 
                 // Prefer an asset that is actually an APK; fall back to the first one.
-                val assets = Regex("\"browser_download_url\"\\s*:\\s*\"([^\"]+)\"")
-                    .findAll(body).map { it.groupValues[1] }.toList()
-                val apkUrl = assets.firstOrNull { it.endsWith(".apk", ignoreCase = true) }
-                    ?: assets.firstOrNull()
+                val assets = json.optJSONArray("assets")
+                var firstUrl: String? = null
+                var apkUrl: String? = null
+                if (assets != null) {
+                    for (i in 0 until assets.length()) {
+                        val url = assets.optJSONObject(i)?.optString("browser_download_url").orEmpty()
+                        if (url.isEmpty()) continue
+                        if (firstUrl == null) firstUrl = url
+                        if (url.endsWith(".apk", ignoreCase = true)) {
+                            apkUrl = url
+                            break
+                        }
+                    }
+                }
 
-                ReleaseInfo(tag, apkUrl, notesOf(body))
+                val notes = json.optString("body")
+                    .split(Regex("\\s+"))
+                    .filter { it.isNotBlank() }
+                    .joinToString(" ")
+                    .let { if (it.length > 140) "${it.take(140)}…" else it }
+                    .takeIf { it.isNotEmpty() }
+
+                if (tag == null) null else ReleaseInfo(tag, apkUrl ?: firstUrl, notes)
             }
         } catch (_: Exception) {
             null
@@ -57,20 +68,6 @@ object UpdateChecker {
             conn.disconnect()
         }
         return result
-    }
-
-    private fun tagOf(body: String): String? =
-        Regex("\"tag_name\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.get(1)
-
-    /** Release notes as one short line: collapse whitespace, trim. */
-    private fun notesOf(body: String): String? {
-        val notes = Regex("\"body\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"", RegexOption.DOT_MATCHES_ALL)
-            .find(body)?.groupValues?.get(1)
-            ?.replace("\\n".toRegex(), " ")
-            ?.replace("\\\"".toRegex(), "\"")
-            ?.replace(Regex("\\s+"), " ")
-            ?.trim() ?: return null
-        return if (notes.length > 140) "${notes.take(140)}…" else notes
     }
 
     /** Component-wise semantic comparison ("v1.3.1" vs "1.3.0"). */

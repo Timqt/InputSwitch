@@ -43,10 +43,11 @@
             android:layout_width="32dp"
             android:layout_height="32dp"
             android:gravity="center"
-            android:background="@drawable/bg_keycap_small"
+            android:background="@drawable/bg_keycap_small_ripple"
             android:clickable="true"
+            android:contentDescription="@string/close"
             android:focusable="true"
-            android:text="ￗ"
+            android:text="@string/update_close_symbol"
             android:textColor="@color/muted"
             android:textSize="15sp" />
     </LinearLayout>
@@ -166,21 +167,4 @@
             android:textColor="@color/muted"
             android:textSize="13sp" />
     </LinearLayout>
-
-    <TextView
-        android:id="@+id/update_ignored"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:background="@drawable/bg_keycap_small_ripple"
-        android:clickable="true"
-        android:focusable="true"
-        android:paddingStart="10dp"
-        android:paddingEnd="10dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp"
-        android:text="@string/update_dismissed"
-        android:textColor="@color/muted"
-        android:textSize="12sp"
-        android:visibility="gone" />
 </LinearLayout>

@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Split-keycap silhouette for themed icons (alpha mask: body minus diagonal seam). -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M 41.5,26 H 66.5 A 13.5,13.5 0 0 1 80,39.5 V 64.5 A 13.5,13.5 0 0 1 66.5,78 H 41.5 A 13.5,13.5 0 0 1 28,64.5 V 39.5 A 13.5,13.5 0 0 1 41.5,26 Z M 26,60.57 L 82,36.33 L 82,40.73 L 26,64.97 Z" />
+</vector>

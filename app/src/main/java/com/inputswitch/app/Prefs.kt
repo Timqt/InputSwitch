@@ -25,6 +25,11 @@ object Prefs {
     fun setBubbleDock(context: Context, docked: Boolean, side: Int) =
         sp(context).edit().putBoolean("bubble_docked", docked).putInt("bubble_side", side).apply()
 
+    /** Vertical position while docked at an edge (independent of the undocked x/y spot). */
+    fun bubbleDockY(context: Context) = sp(context).getInt("bubble_dock_y", bubbleY(context))
+    fun setBubbleDockY(context: Context, y: Int) =
+        sp(context).edit().putInt("bubble_dock_y", y).apply()
+
     /**
      * Enabled-IME ids read via Shizuku (ground truth on quirky ROMs).
      * Empty string = never read; consumed by ImeSwitcher.enabledImes().

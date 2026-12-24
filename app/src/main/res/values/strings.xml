@@ -12,10 +12,10 @@
     <string name="sec_entries">Entry points</string>
 
     <string name="perm_secure_title">Direct switching</string>
-    <string name="perm_secure_desc">Grant once via ADB, Root, or Shizuku and every entry point switches in one tap. Without it, every switch opens the system picker dialog (one extra step).</string>
     <string name="root_grant">Root grant</string>
+    <string name="root_requesting">Requesting Root access — confirm the superuser prompt</string>
     <string name="toast_root_granted">Direct switching granted via Root</string>
-    <string name="toast_root_failed">Root grant failed — device not rooted or access denied</string>
+    <string name="toast_root_failed">Root operation failed — device not rooted or access denied</string>
 
     <string name="direct_off_title">Turn off direct switching</string>
     <string name="direct_off_text">This revokes the WRITE_SECURE_SETTINGS permission — every entry point falls back to the system picker dialog.</string>
@@ -24,7 +24,6 @@
     <string name="toast_revoke_failed">Could not revoke — use the ADB command below</string>
     <string name="adb_revoke_title">Revoke the permission via ADB</string>
     <string name="perm_shizuku_title">Shizuku authorization</string>
-    <string name="perm_shizuku_desc">No PC needed: install and start Shizuku (via wireless debugging or root), then tap Authorize to enable direct switching.</string>
     <string name="shizuku_not_installed">not installed</string>
     <string name="shizuku_not_running">not running</string>
     <string name="shizuku_not_granted">not authorized</string>
@@ -49,25 +48,25 @@
     <string name="sw_notification">Persistent notification</string>
     <string name="sw_notification_desc">Switch buttons in the notification shade</string>
 
-    <string name="footer_privacy">No ads · no tracking · only network use: checking for updates</string>
+    <string name="footer_privacy">No ads · no tracking · network used only for app updates</string>
 
     <string name="update_stamp_new">NEW</string>
-    <string name="update_sheet_title">v%1$s 已发布</string>
-    <string name="update_notes">更新内容</string>
-    <string name="update_download_btn">下载 APK</string>
-    <string name="update_later">以后再说</string>
-    <string name="update_cancel">取消</string>
-    <string name="update_install">安装</string>
-    <string name="update_ready">已就绪</string>
-    <string name="update_now_from">现在 %1$s · 来自 GitHub</string>
-    <string name="update_downloaded">已下载 · 来自 GitHub Releases</string>
-    <string name="update_dismissed">已忽略 · 点此恢复</string>
-    <string name="update_download_failed">下载失败 · 检查网络后重试</string>
-    <string name="update_install_open">点按“安装”完成升级</string>
+    <string name="update_sheet_title">v%1$s available</string>
+    <string name="update_download_btn">Download APK</string>
+    <string name="update_later">Later</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_install">Install</string>
+    <string name="update_now_from">Current %1$s · from GitHub</string>
+    <string name="update_downloaded">Downloaded · from GitHub Releases</string>
+    <string name="update_dismissed">Update ignored · tap to restore</string>
+    <string name="update_download_failed">Download failed — check your connection and retry</string>
+    <string name="update_install_open">Tap Install to finish updating</string>
+    <string name="update_eta">About %1$d s left</string>
+    <string name="update_pct" translatable="false">%1$d%%</string>
+    <string name="update_close_symbol" translatable="false">✕</string>
     <string name="update_available">Update available: v%1$s</string>
     <string name="update_checking">Checking for updates…</string>
     <string name="current_version">Current version: v%1$s</string>
-    <string name="update_download">Get it</string>
     <string name="check_update">Check for updates</string>
     <string name="update_latest">You are on the latest version</string>
     <string name="update_failed">Update check failed — no network?</string>

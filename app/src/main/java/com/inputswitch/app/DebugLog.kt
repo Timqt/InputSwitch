@@ -5,8 +5,9 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * In-memory ring buffer of diagnostic lines, shown in-app (更多 → 调试日志)
- * so users can copy it without a PC or logcat. Last 300 lines are kept.
+ * In-memory ring buffer of diagnostic lines, shown in-app via the 「调试日志」
+ * button on the main screen so users can copy it without a PC or logcat.
+ * Last 300 lines are kept.
  */
 object DebugLog {
 

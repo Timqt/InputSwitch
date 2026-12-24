@@ -2,8 +2,11 @@ package com.inputswitch.app
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.database.ContentObserver
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.inputmethod.InputMethodInfo
 import android.view.inputmethod.InputMethodManager
@@ -25,6 +28,7 @@ object ImeSwitcher {
 
     private const val PREFS = "state"
     private const val KEY_LAST_IME = "last_ime"
+    private const val KEY_SEEN_IME = "seen_ime"
     private const val TAG = "InputSwitch"
 
     private fun prefs(context: Context): SharedPreferences =
@@ -39,10 +43,11 @@ object ImeSwitcher {
         val imm = imm(context)
         // Note: Settings.Secure.ENABLED_INPUT_METHODS cannot be read directly
         // (blocked for targetSdk 34+). getEnabledInputMethodList() alone is also
-        // unreliable: some ROMs (MuMu Android 15) filter it down to almost
-        // nothing for third-party callers — even the subtype cross-check below
-        // returns empty there. Ground truth comes from Shizuku when available
-        // (see refreshAuthoritativeList): cached ids are merged in here.
+        // unreliable on some ROMs (e.g. MuMu Android 15 filters it for third-party
+        // callers). Ground truth comes from Shizuku when it is running right now
+        // (see refreshAuthoritativeList). Stale cached Shizuku ids are NOT merged
+        // when Shizuku is gone — a keyboard disabled since could otherwise come
+        // back into the panel and notification.
         val enabled = LinkedHashMap<String, InputMethodInfo>()
         for (info in imm.enabledInputMethodList) enabled[info.id] = info
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -61,9 +66,11 @@ object ImeSwitcher {
         for ((_, info) in enabled) {
             result[info.id] = ImeInfo(info.id, info.loadLabel(pm).toString(), info.loadIcon(pm), info.id == current)
         }
-        for (id in Prefs.authoritativeImeIds(context)) {
-            if (id in result) continue
-            resolveInstalled(context, pm, id)?.let { result[id] = it.copy(id = id, isCurrent = id == current) }
+        if (ShizukuHelper.running() && ShizukuHelper.permitted()) {
+            for (id in Prefs.authoritativeImeIds(context)) {
+                if (id in result) continue
+                resolveInstalled(context, pm, id)?.let { result[id] = it.copy(id = id, isCurrent = id == current) }
+            }
         }
         // Deliberately unsorted: rows keep the system's own order so the list
         // never shuffles under the user's finger after a switch. The current
@@ -77,7 +84,6 @@ object ImeSwitcher {
             try {
                 val info = imm(context).inputMethodList.firstOrNull { it.id == id }
                 if (info != null) {
-                    android.util.Log.i("InputSwitch", "resolveInstalled: $id via inputMethodList")
                     return ImeInfo(id, info.loadLabel(pm).toString(), info.loadIcon(pm), false)
                 }
             } catch (_: Exception) {
@@ -91,12 +97,10 @@ object ImeSwitcher {
         } catch (_: Exception) {
             return null
         }
-        android.util.Log.i("InputSwitch", "resolveInstalled: pm query size=${services.size}")
         for (ri in services) {
             val si = ri.serviceInfo ?: continue
             val cn = android.content.ComponentName(si.packageName, si.name)
             if (cn.flattenToShortString() == id || cn.flattenToString() == id) {
-                android.util.Log.i("InputSwitch", "resolveInstalled: $id via pm query")
                 return ImeInfo(id, ri.loadLabel(pm).toString(), ri.loadIcon(pm), false)
             }
         }
@@ -104,21 +108,13 @@ object ImeSwitcher {
     }
 
     /**
-     * Refreshes the cached authoritative enabled-IME list via Shizuku
-     * (no-op when Shizuku isn't running/permitted). Call before rendering;
-     * [done] runs on a binder thread.
+     * Refreshes the cached authoritative enabled-IME list via Shizuku.
+     * No-op (and [done] is not called) when Shizuku isn't running/permitted,
+     * so callers don't re-render unchanged data. [done] runs on a binder thread.
      */
     fun refreshAuthoritativeList(context: Context, done: () -> Unit) {
-        android.util.Log.i(
-            "InputSwitch",
-            "refreshAuthoritativeList: running=${ShizukuHelper.running()} permitted=${ShizukuHelper.permitted()}"
-        )
-        if (!ShizukuHelper.running() || !ShizukuHelper.permitted()) {
-            done()
-            return
-        }
+        if (!ShizukuHelper.running() || !ShizukuHelper.permitted()) return
         ShizukuHelper.readEnabledImeList(context) { raw ->
-            android.util.Log.i("InputSwitch", "refreshAuthoritativeList: raw=$raw")
             if (raw != null) {
                 val ids = raw.split(":").filter { it.isNotBlank() }.toSet()
                 if (ids.isNotEmpty()) Prefs.setAuthoritativeImeIds(context, ids)
@@ -132,6 +128,13 @@ object ImeSwitcher {
 
     fun currentImeLabel(context: Context): String {
         val id = currentImeId(context) ?: return context.getString(R.string.unknown)
+        // Fast path for notifications / tile: label of the one current IME only,
+        // without loading icons for every installed keyboard.
+        try {
+            imm(context).enabledInputMethodList.firstOrNull { it.id == id }
+                ?.let { return it.loadLabel(context.packageManager).toString() }
+        } catch (_: Exception) {
+        }
         enabledImes(context).firstOrNull { it.id == id }?.let { return it.label }
         // Currently selected IME may not appear in the enabled list on some ROMs; show its package.
         return id.substringBefore('/')
@@ -166,7 +169,7 @@ object ImeSwitcher {
     }
 
     /** A tile only re-reads its label on [TileService.onStartListening]; nudge it. */
-    private fun refreshTile(context: Context) {
+    fun refreshTile(context: Context) {
         try {
             android.service.quicksettings.TileService.requestListeningState(
                 context, android.content.ComponentName(context, SwitchTileService::class.java)
@@ -175,11 +178,46 @@ object ImeSwitcher {
         }
     }
 
+    /**
+     * Keeps "last keyboard" pointing at the keyboard the user actually came from,
+     * including switches made outside InputSwitch (keyboard's globe key, system
+     * settings, etc.). Idempotent with [switchTo], which records the same value.
+     */
+    fun recordSeenIme(context: Context) {
+        val current = currentImeId(context) ?: return
+        val p = prefs(context)
+        val seen = p.getString(KEY_SEEN_IME, null)
+        if (seen == current) return
+        val editor = p.edit().putString(KEY_SEEN_IME, current)
+        if (seen != null) editor.putString(KEY_LAST_IME, seen)
+        editor.apply()
+    }
+
+    /**
+     * Watches DEFAULT_INPUT_METHOD while the service runs so external switches
+     * immediately update last-keyboard memory, the notification text and the tile.
+     * Caller must unregister the returned observer in onDestroy.
+     */
+    fun registerImeObserver(context: Context): ContentObserver {
+        val appContext = context.applicationContext
+        recordSeenIme(appContext)
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                recordSeenIme(appContext)
+                refreshTile(appContext)
+                SwitchReceiver.refreshNotification(appContext)
+            }
+        }
+        context.contentResolver.registerContentObserver(
+            Settings.Secure.getUriFor(Settings.Secure.DEFAULT_INPUT_METHOD), false, observer
+        )
+        return observer
+    }
+
     /** Toggle between the current IME and the last non-current one. */
     fun cycle(context: Context): Boolean {
         val current = currentImeId(context) ?: return showPicker(context)
-        val last = prefs(context).getString(KEY_LAST_IME, null)
-        val target = if (last != null && last != current) last else otherIme(context, current)?.id
+        val target = lastImeId(context) ?: otherIme(context, current)?.id
         return if (target != null) switchTo(context, target) else showPicker(context)
     }
 
@@ -201,7 +239,7 @@ object ImeSwitcher {
         imm(context).showInputMethodPicker()
         true
     } catch (e: Exception) {
-        android.util.Log.w("InputSwitch", "showPicker failed", e)
+        android.util.Log.w(TAG, "showPicker failed", e)
         false
     }
 

@@ -9,6 +9,8 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.database.ContentObserver
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
@@ -19,7 +21,6 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import android.util.Log
 import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -38,12 +39,17 @@ import android.widget.Toast
  * panel closes the bubble tucks itself back to the edge after a short idle.
  * While direct switching is not authorized the panel could not switch
  * anything, so a tap goes straight to the system picker instead.
+ *
+ * The service is also the long-lived home for watching DEFAULT_INPUT_METHOD:
+ * switches made outside InputSwitch (globe key, system settings) update the
+ * "last keyboard" memory, notification text and QS tile right away.
  */
 class FloatingService : Service() {
 
     private lateinit var wm: WindowManager
     private var bubble: View? = null
     private var panel: View? = null
+    private var imeObserver: ContentObserver? = null
 
     private var docked = false
     private var dockSide = SIDE_LEFT
@@ -69,12 +75,14 @@ class FloatingService : Service() {
         super.onCreate()
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_DEFAULT)
+            NotificationChannel(CHANNEL_ID, getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_LOW)
         )
         syncForeground()
+        imeObserver = ImeSwitcher.registerImeObserver(this)
         DebugLog.add("service started, floating=${Prefs.floatingEnabled(this)}")
         if (Prefs.floatingEnabled(this)) {
-            resetBubblePosition()
+            // Keep the position the user left it at across reboots / process
+            // restarts; only an explicit switch-on resets to the default spot.
             showBubble()
         }
     }
@@ -85,9 +93,8 @@ class FloatingService : Service() {
                 val show = intent.getBooleanExtra(EXTRA_SHOW, false)
                 DebugLog.add("set floating=$show")
                 if (show) {
-                    // Every time the bubble is switched on it starts at the
-                    // default spot on the left edge, so it can never end up
-                    // off-screen from stale coordinates.
+                    // Every time the bubble is switched on by the user it starts
+                    // at the default spot on the left edge.
                     resetBubblePosition()
                     hideBubble()
                     showBubble()
@@ -95,6 +102,9 @@ class FloatingService : Service() {
                     hideBubble()
                 }
             }
+            // Falls through to syncForeground(): refreshing foreground state IS
+            // the work for this action (start/stop notification with the switch).
+            ACTION_SET_NOTIFICATION -> Unit
             ACTION_APP_IN_FRONT -> setAppInFront(intent.getBooleanExtra(EXTRA_SHOW, false))
         }
         if (!Prefs.floatingEnabled(this) && !Prefs.notificationEnabled(this)) {
@@ -134,7 +144,27 @@ class FloatingService : Service() {
         if (!Prefs.notificationEnabled(this)) stopForeground(Service.STOP_FOREGROUND_REMOVE)
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Rotation / multi-window resize: never leave the bubble (or panel)
+        // stranded outside the new screen bounds.
+        bubble?.let { view ->
+            val params = view.layoutParams as WindowManager.LayoutParams
+            if (docked) {
+                params.x = dockedBarX(dockSide)
+                params.y = params.y.coerceIn(minTopY(), maxDockedY())
+            } else {
+                params.x = params.x.coerceIn(0, maxOf(0, screenW() - bubbleSizePx()))
+                params.y = params.y.coerceIn(minTopY(), maxBubbleY())
+            }
+            updateLayout(view, params)
+            if (panel != null) showPanel()
+        }
+    }
+
     override fun onDestroy() {
+        imeObserver?.let { try { contentResolver.unregisterContentObserver(it) } catch (_: Exception) {} }
+        imeObserver = null
         hidePanel()
         cancelAutoDock()
         hideBubble()
@@ -167,14 +197,12 @@ class FloatingService : Service() {
 
     private fun dockNearest(view: View) {
         val params = view.layoutParams as WindowManager.LayoutParams
-        val side = if (params.x + view.width / 2f < resources.displayMetrics.widthPixels / 2f) {
-            SIDE_LEFT
-        } else {
-            SIDE_RIGHT
-        }
+        val side = if (params.x + params.width / 2f < screenW() / 2f) SIDE_LEFT else SIDE_RIGHT
+        params.y = params.y.coerceIn(minTopY(), maxDockedY())
         docked = true
         dockSide = side
         Prefs.setBubbleDock(this, true, side)
+        Prefs.setBubbleDockY(this, params.y)
         applyDockedLook(view, side)
     }
 
@@ -205,13 +233,13 @@ class FloatingService : Service() {
         }
     }
 
-    /** Undo the in-app tuck: back to the saved spot, fully visible. */
+    /** Undo the in-app tuck: back to the saved undocked spot, fully visible. */
     private fun untuckBubble(view: View) {
         docked = false
         Prefs.setBubbleDock(this, false, dockSide)
         val params = view.layoutParams as WindowManager.LayoutParams
-        params.x = Prefs.bubbleX(this)
-        params.y = Prefs.bubbleY(this)
+        params.x = Prefs.bubbleX(this).coerceIn(0, maxOf(0, screenW() - bubbleSizePx()))
+        params.y = Prefs.bubbleY(this).coerceIn(minTopY(), maxBubbleY())
         applyBubbleLook(view)
     }
 
@@ -222,6 +250,14 @@ class FloatingService : Service() {
     private fun barHeightPx(): Int = dp(46)
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun screenW(): Int = resources.displayMetrics.widthPixels
+    private fun screenH(): Int = resources.displayMetrics.heightPixels
+
+    /** Bounds that keep a bubble or docked bar clear of status bar and nav bar. */
+    private fun minTopY(): Int = statusBarHeight()
+    private fun maxBubbleY(): Int = maxOf(minTopY(), screenH() - navBarHeight() - bubbleSizePx())
+    private fun maxDockedY(): Int = maxOf(minTopY(), screenH() - navBarHeight() - barHeightPx())
 
     /** Undocked keycap: even padding, plus room for the 4dp shadow below. */
     private fun bubblePadding(view: View) {
@@ -238,15 +274,22 @@ class FloatingService : Service() {
         else view.setPadding(0, dp(9), push, dp(13))
     }
 
+    @SuppressLint("InternalInsetResource", "DiscouragedApi")
     private fun statusBarHeight(): Int {
         val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (id > 0) resources.getDimensionPixelSize(id) else dp(24)
+    }
+
+    @SuppressLint("InternalInsetResource", "DiscouragedApi")
+    private fun navBarHeight(): Int {
+        val id = resources.getIdentifier("navigation_bar_height", "dimen", "android")
         return if (id > 0) resources.getDimensionPixelSize(id) else 0
     }
 
     /** Default spot: fully visible against the left edge, a bit above center. */
     private fun resetBubblePosition() {
-        val margin = (12 * resources.displayMetrics.density).toInt()
-        val y = (resources.displayMetrics.heightPixels * 0.38).toInt()
+        val margin = dp(12)
+        val y = (screenH() * 0.38).toInt().coerceIn(minTopY(), maxBubbleY())
         Prefs.setBubblePos(this, margin, y)
         Prefs.setBubbleDock(this, false, SIDE_LEFT)
     }
@@ -255,7 +298,13 @@ class FloatingService : Service() {
     private fun dockedBarX(side: Int): Int {
         val hidden = dp(DOCKED_HIDDEN_DP)
         return if (side == SIDE_LEFT) -hidden
-        else resources.displayMetrics.widthPixels - barWidthPx() + hidden
+        else screenW() - barWidthPx() + hidden
+    }
+
+    private fun updateLayout(view: View, params: WindowManager.LayoutParams) {
+        if (view.parent != null) {
+            try { wm.updateViewLayout(view, params) } catch (_: Exception) {}
+        }
     }
 
     private fun applyDockedLook(view: View, side: Int) {
@@ -264,9 +313,7 @@ class FloatingService : Service() {
         params.height = barHeightPx()
         params.x = dockedBarX(side)
         dockedPadding(view, side)
-        if (view.parent != null) {
-            try { wm.updateViewLayout(view, params) } catch (_: Exception) {}
-        }
+        updateLayout(view, params)
     }
 
     private fun applyBubbleLook(view: View) {
@@ -275,7 +322,7 @@ class FloatingService : Service() {
         params.width = bubbleSizePx()
         params.height = bubbleSizePx()
         bubblePadding(view)
-        try { wm.updateViewLayout(view, params) } catch (_: Exception) {}
+        updateLayout(view, params)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -294,8 +341,6 @@ class FloatingService : Service() {
             contentDescription = getString(R.string.bubble_desc)
             bubblePadding(this)
         }
-        val screenW = resources.displayMetrics.widthPixels
-        val screenH = resources.displayMetrics.heightPixels
         val params = WindowManager.LayoutParams(
             bubbleSizePx(),
             bubbleSizePx(),
@@ -308,18 +353,20 @@ class FloatingService : Service() {
             gravity = Gravity.TOP or Gravity.START
             // Clamp so a stale position from another screen can never put the
             // bubble out of reach.
-            x = Prefs.bubbleX(this@FloatingService).coerceIn(0, maxOf(0, screenW - bubbleSizePx()))
-            y = Prefs.bubbleY(this@FloatingService)
-                .coerceIn(statusBarHeight(), maxOf(statusBarHeight(), screenH - bubbleSizePx()))
+            x = Prefs.bubbleX(this@FloatingService).coerceIn(0, maxOf(0, screenW() - bubbleSizePx()))
+            y = Prefs.bubbleY(this@FloatingService).coerceIn(minTopY(), maxBubbleY())
         }
-        if (Prefs.bubbleDocked(this)) {
+        // Sync in-memory dock state with prefs: the field may be left over from
+        // a previous bubble instance (e.g. switched off while docked).
+        docked = Prefs.bubbleDocked(this)
+        if (docked) {
             // Restore docked geometry directly on the params (the view is not
             // attached yet, so layoutParams is null until addView).
-            docked = true
             dockSide = Prefs.bubbleSide(this)
             params.width = barWidthPx()
             params.height = barHeightPx()
             params.x = dockedBarX(dockSide)
+            params.y = Prefs.bubbleDockY(this).coerceIn(minTopY(), maxDockedY())
             dockedPadding(view, dockSide)
         }
 
@@ -357,11 +404,17 @@ class FloatingService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - downX; val dy = event.rawY - downY
                     if (moved || dx * dx + dy * dy > slop * slop) {
-                        moved = true
-                        mainHandler.removeCallbacks(longPress)
-                        params.x = startPx + dx.toInt()
-                        params.y = startPy + dy.toInt()
-                        wm.updateViewLayout(v, params)
+                        if (!moved) {
+                            moved = true
+                            mainHandler.removeCallbacks(longPress)
+                        }
+                        // Keep the bubble inside reachable bounds even mid-drag
+                        // (FLAG_LAYOUT_NO_LIMITS would happily allow off-screen).
+                        val minX = -barWidthPx() / 2
+                        val maxX = maxOf(minX, screenW() - barWidthPx() / 2)
+                        params.x = (startPx + dx.toInt()).coerceIn(minX, maxX)
+                        params.y = (startPy + dy.toInt()).coerceIn(minTopY(), maxDockedY())
+                        updateLayout(v, params)
                     }
                     true
                 }
@@ -387,8 +440,10 @@ class FloatingService : Service() {
                             // the smaller size would look like a deformed sliver.
                             val margin = dp(12)
                             params.x = if (dockSide == SIDE_LEFT) margin
-                            else resources.displayMetrics.widthPixels - bubbleSizePx() - margin
+                            else screenW() - bubbleSizePx() - margin
+                            params.y = params.y.coerceIn(minTopY(), maxBubbleY())
                             Prefs.setBubblePos(this@FloatingService, params.x, params.y)
+                            Prefs.setBubbleDockY(this@FloatingService, params.y)
                             applyBubbleLook(v)
                         }
                         onBubbleTapped(event.downTime)
@@ -397,9 +452,16 @@ class FloatingService : Service() {
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     mainHandler.removeCallbacks(longPress)
-                    if (wasDocked && !moved) {
-                        docked = true
-                        applyDockedLook(v, dockSide)
+                    when {
+                        moved -> dockNearest(v)
+                        wasDocked -> {
+                            docked = true
+                            applyDockedLook(v, dockSide)
+                        }
+                        else -> {
+                            // Restore dock state flag if we flipped it on DOWN.
+                            docked = wasDocked
+                        }
                     }
                     false
                 }
@@ -417,9 +479,12 @@ class FloatingService : Service() {
     }
 
     private fun hideBubble() {
+        cancelAutoDock()
         if (bubble != null) DebugLog.add("bubble hidden")
         bubble?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         bubble = null
+        docked = false
+        tuckedForApp = false
     }
 
     /**
@@ -546,13 +611,12 @@ class FloatingService : Service() {
         )
         val pw = maxOf(content.measuredWidth, minWidth)
         val ph = content.measuredHeight
-        val screenW = resources.displayMetrics.widthPixels
-        val screenH = resources.displayMetrics.heightPixels
+        val winH = if (scrollable) minOf(ph, pad(420)) else ph
         val bp = bubble?.layoutParams as? WindowManager.LayoutParams ?: return
 
         val params = WindowManager.LayoutParams(
             pw,
-            if (scrollable) minOf(ph, pad(420)) else WindowManager.LayoutParams.WRAP_CONTENT,
+            if (scrollable) winH else WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -560,11 +624,13 @@ class FloatingService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            val onLeft = bp.x + bp.width / 2 < screenW / 2
+            val onLeft = bp.x + bp.width / 2 < screenW() / 2
             x = if (onLeft) bp.x + bp.width + pad(12) else bp.x - pad(12) - pw
-            y = bp.y + bp.height / 2 - ph / 2
-            x = x.coerceIn(pad(8), maxOf(pad(8), screenW - pw - pad(8)))
-            y = y.coerceIn(pad(8), maxOf(pad(8), screenH - ph - pad(8)))
+            y = bp.y + bp.height / 2 - winH / 2
+            x = x.coerceIn(pad(8), maxOf(pad(8), screenW() - pw - pad(8)))
+            val minY = minTopY()
+            val maxY = maxOf(minY, screenH() - navBarHeight() - winH - pad(8))
+            y = y.coerceIn(minY, maxY)
         }
 
         content.setOnTouchListener { _, event ->
@@ -603,7 +669,6 @@ class FloatingService : Service() {
     // ---- Notification ------------------------------------------------------
 
     companion object {
-        private const val TAG = "InputSwitch"
         const val NOTIFICATION_ID = 1001
         const val CHANNEL_ID = "switcher"
         const val ACTION_SET_FLOATING = "com.inputswitch.app.action.SET_FLOATING"

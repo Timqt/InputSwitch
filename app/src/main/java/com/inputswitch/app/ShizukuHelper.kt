@@ -23,7 +23,7 @@ object ShizukuHelper {
     private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
     private const val SHIZUKU_RELEASES_URL = "https://github.com/RikkaApps/Shizuku/releases"
     private const val DIRECT_SWITCH_PERMISSION = "android.permission.WRITE_SECURE_SETTINGS"
-    private const val USER_SERVICE_VERSION = 3
+    private const val USER_SERVICE_VERSION = 4
 
     /** Shizuku manager app installed? */
     fun installed(context: Context): Boolean = try {
@@ -71,35 +71,15 @@ object ShizukuHelper {
 
     private fun shellPm(context: Context, action: String, callback: (Boolean) -> Unit) {
         android.util.Log.i(TAG, "shellPm: $action (running=${running()}, permitted=${permitted()})")
-        val args = Shizuku.UserServiceArgs(ComponentName(context, ShizukuGrantService::class.java))
-            .processNameSuffix("grant")
-            .version(USER_SERVICE_VERSION)
-
-        val connection = object : ServiceConnection {
-            override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-                var ok = false
-                try {
-                    val service = IShizukuGrantService.Stub.asInterface(binder)
-                    ok = if (action == "grant") {
-                        service.grant(context.packageName, DIRECT_SWITCH_PERMISSION) == 0
-                    } else {
-                        service.revoke(context.packageName, DIRECT_SWITCH_PERMISSION) == 0
-                    }
-                } catch (_: Throwable) {
-                } finally {
-                    try { Shizuku.unbindUserService(args, this, true) } catch (_: Throwable) {}
-                }
-                android.util.Log.i(TAG, "shellPm: $action done ok=$ok")
-                callback(ok)
+        withUserService<Boolean>(context, { service ->
+            if (action == "grant") {
+                service.grant(context.packageName, DIRECT_SWITCH_PERMISSION) == 0
+            } else {
+                service.revoke(context.packageName, DIRECT_SWITCH_PERMISSION) == 0
             }
-
-            override fun onServiceDisconnected(name: ComponentName?) {}
-        }
-
-        try {
-            Shizuku.bindUserService(args, connection)
-        } catch (_: Throwable) {
-            callback(false)
+        }) { ok ->
+            android.util.Log.i(TAG, "shellPm: $action done ok=${ok == true}")
+            callback(ok == true)
         }
     }
 
@@ -109,31 +89,55 @@ object ShizukuHelper {
      * Callback arrives on a binder thread; null when unavailable.
      */
     fun readEnabledImeList(context: Context, callback: (String?) -> Unit) {
-        val args = Shizuku.UserServiceArgs(ComponentName(context, ShizukuGrantService::class.java))
+        withUserService(context, { service -> service.readEnabledInputMethods() }) { result ->
+            android.util.Log.i(TAG, "readEnabledImeList: got=${result?.take(120)}")
+            callback(result)
+        }
+    }
+
+    /**
+     * Binds the Shizuku UserService once, runs [block] on its binder thread,
+     * unbinds and delivers the result exactly once (null on any failure, or
+     * when the connection drops before the service comes up).
+     */
+    private fun <T> withUserService(
+        context: Context,
+        block: (IShizukuGrantService) -> T?,
+        done: (T?) -> Unit,
+    ) {
+        val args = Shizuku.UserServiceArgs(ComponentName(context.applicationContext, ShizukuGrantService::class.java))
             .processNameSuffix("grant")
             .version(USER_SERVICE_VERSION)
 
         val connection = object : ServiceConnection {
-            override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-                var result: String? = null
-                try {
-                    val service = IShizukuGrantService.Stub.asInterface(binder)
-                    result = service.readEnabledInputMethods()
-                } catch (_: Throwable) {
-                } finally {
-                    try { Shizuku.unbindUserService(args, this, true) } catch (_: Throwable) {}
-                }
-                android.util.Log.i(TAG, "readEnabledImeList: got=${result?.take(120)}")
-                callback(result)
+            @Volatile private var completed = false
+
+            private fun finish(result: T?) {
+                if (completed) return
+                completed = true
+                try { Shizuku.unbindUserService(args, this, true) } catch (_: Throwable) {}
+                done(result)
             }
 
-            override fun onServiceDisconnected(name: ComponentName?) {}
+            override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+                val result = try {
+                    block(IShizukuGrantService.Stub.asInterface(binder))
+                } catch (_: Throwable) {
+                    null
+                }
+                finish(result)
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                finish(null)
+            }
         }
 
         try {
             Shizuku.bindUserService(args, connection)
         } catch (_: Throwable) {
-            callback(null)
+            try { Shizuku.unbindUserService(args, connection, true) } catch (_: Throwable) {}
+            done(null)
         }
     }
 

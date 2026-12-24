@@ -15,6 +15,9 @@ import android.service.quicksettings.TileService
 class SwitchTileService : TileService() {
 
     override fun onStartListening() {
+        // Opening the shade is a fresh chance to notice keyboards switched outside
+        // our app (covers tile-only setups where FloatingService is not running).
+        ImeSwitcher.recordSeenIme(this)
         updateTile()
     }
 

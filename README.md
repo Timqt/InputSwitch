@@ -11,9 +11,9 @@ A tiny, open-source Android tool for **switching input methods (keyboards) in on
 
 Android's built-in switching flow is buried in system settings or takes several taps. InputSwitch gives you three fast entry points:
 
-- **Floating bubble** — appears only while a keyboard is up; tap to expand a panel listing all keyboards, tap one to switch. Long-press it to flip straight back to the previous keyboard.
+- **Floating bubble** — always there while the floating switch is on; tap to expand a panel listing all keyboards, tap one to switch (without direct switching the tap opens the system picker instead). Long-press it to flip straight back to the previous keyboard. It tucks itself into a thin sliver at the nearest edge when idle, and while InputSwitch's own screen is in front.
 - **Quick Settings tile** — add the tile to your notification shade; it always shows the current keyboard, and one tap cycles back to the previous keyboard.
-- **Persistent notification** — buttons for up to 3 keyboards plus a "Other…" picker action, right in the notification shade.
+- **Persistent notification** — buttons for up to 3 keyboards plus an "Other…" picker action, right in the notification shade (without direct switching it is a single "Choose keyboard…" action).
 
 ### How switching works
 
@@ -68,7 +68,7 @@ InputSwitch is ad-free and tracking-free. Its **only** network requests are GitH
 | `WRITE_SECURE_SETTINGS` | Direct IME switching (optional, via Shizuku, Root or ADB) |
 | `SYSTEM_ALERT_WINDOW` | Floating bubble |
 | `POST_NOTIFICATIONS` | Persistent switcher notification |
-| `FOREGROUND_SERVICE` | Keeps the bubble / notification alive |
+| `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` | Keeps the bubble / notification alive |
 | `RECEIVE_BOOT_COMPLETED` | Restores them after reboot |
 
 
@@ -76,6 +76,12 @@ InputSwitch is ad-free and tracking-free. Its **only** network requests are GitH
 
 - Android 8.0+ (API 26)
 - Only third-party code: the official, tiny Shizuku API (optional, ~50 KB)
+
+## About the author
+
+**TimQ** — GitHub: [@Timqt](https://github.com/Timqt)
+
+This project: <https://github.com/Timqt/InputSwitch>
 
 ## License
 
@@ -90,9 +96,9 @@ InputSwitch is ad-free and tracking-free. Its **only** network requests are GitH
 
 系统自带的切换入口要么藏在设置深处，要么要点好几下。InputSwitch 提供三个快速入口：
 
-- **悬浮球** —— 只在键盘弹出时出现，点击展开面板列出所有输入法，点选即切；长按直接切回上一个输入法。
+- **悬浮球** —— 悬浮开关打开时常驻；点击展开面板列出所有输入法，点选即切（未授权一键直切时，点击直接弹系统选择器）；长按直接切回上一个输入法。闲置后自动贴边收成小条，在 InputSwitch 自己的界面里也会收起，不挡内容。
 - **快捷设置磁贴** —— 添加到下拉通知栏，磁贴始终显示当前输入法，单击即可切回上一个输入法。
-- **常驻通知** —— 通知栏直接放置最多 3 个输入法按钮，外加一个「其他…」弹出选择器。
+- **常驻通知** —— 通知栏直接放置最多 3 个输入法按钮，外加一个「其他…」弹出选择器（未授权一键直切时只有一个「选择输入法…」按钮）。
 
 ### 切换原理
 
@@ -142,17 +148,24 @@ InputSwitch 无广告、无跟踪。**唯一**的网络请求是 GitHub Releases
 
 | 权限 | 用途 |
 | --- | --- |
-| `INTERNET` | 仅用于检查更新（GitHub Releases API） |
+| `INTERNET` | 检查更新 + 应用内下载 APK（GitHub Releases） |
+| `REQUEST_INSTALL_PACKAGES` | 安装下载到的 APK |
 | `WRITE_SECURE_SETTINGS` | 一键直切输入法（可选，Shizuku、Root 或 ADB 授权） |
 | `SYSTEM_ALERT_WINDOW` | 悬浮球 |
 | `POST_NOTIFICATIONS` | 常驻切换通知 |
-| `FOREGROUND_SERVICE` | 维持悬浮球 / 通知 |
+| `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` | 维持悬浮球 / 通知 |
 | `RECEIVE_BOOT_COMPLETED` | 重启后自动恢复 |
 
 ### 系统要求
 
 - Android 8.0+（API 26）
 - 唯一的第三方依赖：官方 Shizuku API（可选功能，约 50 KB）
+
+## 关于作者
+
+**TimQ** —— GitHub：[@Timqt](https://github.com/Timqt)
+
+本项目：<https://github.com/Timqt/InputSwitch>
 
 ## 许可证
 

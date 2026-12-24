@@ -26,6 +26,7 @@ import android.widget.Toast
 import rikka.shizuku.Shizuku
 
 import java.io.File
+import java.util.Locale
 
 class MainActivity : Activity() {
 
@@ -70,6 +71,20 @@ class MainActivity : Activity() {
     /** One auto update check per process launch. */
     private var checking = false
 
+    /** Held as fields so onDestroy can unregister them from Shizuku's static lists. */
+    private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
+        runOnUiThread { if (!isDestroyed) refresh() }
+    }
+    private val requestPermissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+        if (requestCode == ShizukuHelper.REQUEST_CODE) {
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (grantResult == PackageManager.PERMISSION_GRANTED) tryGrantViaShizuku()
+                refresh()
+            }
+        }
+    }
+
     private fun p(dp: Int): Int = (dp * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,8 +117,11 @@ class MainActivity : Activity() {
 
         buildPermCards()
 
-        stampUpdate.setOnClickListener { showUpdateSheet() }
-        btnUpdateClose.setOnClickListener { dismissUpdate() }
+        stampUpdate.setOnClickListener {
+            if (updateTag == null && restoreNeedsFetch) checkNow(auto = false, openSheetWhenFound = true)
+            else showUpdateSheet()
+        }
+        btnUpdateClose.setOnClickListener { closeUpdateSheet() }
         btnUpdateDownload.setOnClickListener { startUpdateDownload() }
         btnUpdateInstall.setOnClickListener {
             updateFile?.let { UpdateDownloader.install(this, it) }
@@ -119,15 +137,11 @@ class MainActivity : Activity() {
         btnDebug.setOnClickListener { showDebugLog() }
 
         // Shizuku binder may appear/authorize while we're open; keep in sync.
-        Shizuku.addBinderReceivedListenerSticky { runOnUiThread { refresh() } }
-        Shizuku.addRequestPermissionResultListener { requestCode, grantResult ->
-            if (requestCode == ShizukuHelper.REQUEST_CODE) {
-                runOnUiThread {
-                    if (grantResult == PackageManager.PERMISSION_GRANTED) tryGrantViaShizuku()
-                    refresh()
-                }
-            }
-        }
+        Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
+        Shizuku.addRequestPermissionResultListener(requestPermissionListener)
+
+        findViewById<View>(R.id.row_floating).setOnClickListener { swFloating.performClick() }
+        findViewById<View>(R.id.row_notification).setOnClickListener { swNotification.performClick() }
 
         swFloating.setOnCheckedChangeListener { _, checked ->
             if (syncing) return@setOnCheckedChangeListener
@@ -319,6 +333,14 @@ class MainActivity : Activity() {
         sendAction(FloatingService.ACTION_APP_IN_FRONT, false)
     }
 
+    override fun onDestroy() {
+        Shizuku.removeBinderReceivedListener(binderReceivedListener)
+        Shizuku.removeRequestPermissionResultListener(requestPermissionListener)
+        updateHandle?.cancel()
+        updateHandle = null
+        super.onDestroy()
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
@@ -383,19 +405,7 @@ class MainActivity : Activity() {
 
         buildImeList()
 
-        // A dismissed update leaves a "已忽略" row; a fresh process loses the
-        // in-memory tag, so restore the row from prefs.
-        val ignored = Prefs.ignoredUpdateTag(this)
-        if (ignored != null) {
-            updateIgnored.visibility = View.VISIBLE
-            stampUpdate.visibility = View.VISIBLE
-            stampUpdate.alpha = 0.45f
-            headerKeycap.setPadding(headerKeycap.paddingStart, headerKeycap.paddingTop, p(100), headerKeycap.paddingBottom)
-        } else {
-            updateIgnored.visibility = View.GONE
-            if (updateTag == null) stampUpdate.visibility = View.GONE
-        }
-
+        syncUpdateBadge()
         syncing = false
     }
 
@@ -466,18 +476,20 @@ class MainActivity : Activity() {
 
     private var updateState = UpdateState.HIDDEN
     private var updateTag: String? = null
+    private var restoreNeedsFetch = false
     private var updateRelease: UpdateChecker.ReleaseInfo? = null
     private var updateFile: File? = null
     private var updateHandle: UpdateDownloader.Handle? = null
     private var downloadStartMs = 0L
 
-    private fun checkNow(auto: Boolean) {
+    private fun checkNow(auto: Boolean, openSheetWhenFound: Boolean = false) {
         if (checking) return
         checking = true
         if (!auto) textCheckUpdate.setText(R.string.update_checking)
         Thread {
             val release = UpdateChecker.fetchLatestRelease()
             runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
                 checking = false
                 val current = currentVersion()
                 textCheckUpdate.text = getString(R.string.current_version, current)
@@ -486,20 +498,34 @@ class MainActivity : Activity() {
                         if (!auto) Toast.makeText(this, R.string.update_failed, Toast.LENGTH_SHORT).show()
                     }
                     !UpdateChecker.isNewer(release.tagName, current) -> {
-                        if (!auto) Toast.makeText(this, R.string.update_latest, Toast.LENGTH_SHORT).show()
+                        updateTag = null
+                        updateRelease = null
                         hideUpdate()
+                        if (!auto) Toast.makeText(this, R.string.update_latest, Toast.LENGTH_SHORT).show()
                     }
-                    Prefs.ignoredUpdateTag(this) == release.tagName -> hideUpdate()
                     else -> {
+                        // Always remember tag + release info so the ignored row can
+                        // be restored and reopened even in a fresh process.
                         updateTag = release.tagName
+                        restoreNeedsFetch = false
                         updateRelease = release
-                        showStamp()
-                        if (!auto) {
-                            Toast.makeText(
-                                this,
-                                getString(R.string.update_available, release.tagName.removePrefix("v")),
-                                Toast.LENGTH_SHORT
-                            ).show()
+                        if (Prefs.ignoredUpdateTag(this) == release.tagName) {
+                            cardUpdate.visibility = View.GONE
+                            updateState = UpdateState.HIDDEN
+                            showIgnoredRow()
+                        } else {
+                            Prefs.setIgnoredUpdate(this, null)
+                            cardUpdate.visibility = View.GONE
+                            setUpdateState(UpdateState.HIDDEN)
+                            showStamp()
+                            if (!auto) {
+                                Toast.makeText(
+                                    this,
+                                    getString(R.string.update_available, release.tagName.removePrefix("v")),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                            if (openSheetWhenFound) showUpdateSheet()
                         }
                     }
                 }
@@ -510,6 +536,7 @@ class MainActivity : Activity() {
     /** C: a rubber-stamp badge appears on the header keycap's corner. */
     private fun showStamp() {
         updateTag?.let { textUpdateVersion.text = it.removePrefix("v") }
+        updateIgnored.visibility = View.GONE
         stampUpdate.visibility = View.VISIBLE
         stampUpdate.alpha = 1f
         // The stamp hangs off the corner; keep the header's own content clear of it.
@@ -519,8 +546,8 @@ class MainActivity : Activity() {
     /** Tapping the stamp opens the sheet — D's download card lives inside it. */
     private fun showUpdateSheet() {
         val tag = updateTag ?: return
-        cardUpdate.visibility = View.VISIBLE
         updateIgnored.visibility = View.GONE
+        cardUpdate.visibility = View.VISIBLE
         textUpdateTitle.text = getString(R.string.update_sheet_title, tag.removePrefix("v"))
         val notes = updateRelease?.notes
         textUpdateNotes.text = notes.orEmpty()
@@ -532,21 +559,60 @@ class MainActivity : Activity() {
         setUpdateState(UpdateState.SHEET)
     }
 
-    /** "以后再说": the stamp fades, a thin "已忽略 · 点此恢复" row takes its place. */
+    /** The X button only closes the card for now — it never ignores the version. */
+    private fun closeUpdateSheet() {
+        updateHandle?.cancel()
+        updateHandle = null
+        cardUpdate.visibility = View.GONE
+        updateState = UpdateState.HIDDEN
+        syncUpdateBadge()
+    }
+
+    /** "以后再说": remembers this version as ignored and shows the restore row. */
     private fun dismissUpdate() {
         updateHandle?.cancel()
         updateHandle = null
         updateTag?.let { Prefs.setIgnoredUpdate(this, it) }
-        cardUpdate.visibility = View.GONE
-        updateIgnored.visibility = View.VISIBLE
-        stampUpdate.alpha = 0.45f
         updateState = UpdateState.HIDDEN
+        cardUpdate.visibility = View.GONE
+        showIgnoredRow()
+    }
+
+    private fun showIgnoredRow() {
+        cardUpdate.visibility = View.GONE
+        stampUpdate.visibility = View.GONE
+        updateIgnored.visibility = View.VISIBLE
+        headerKeycap.setPadding(headerKeycap.paddingStart, headerKeycap.paddingTop, p(16), headerKeycap.paddingBottom)
     }
 
     private fun restoreUpdate() {
         Prefs.setIgnoredUpdate(this, null)
         updateIgnored.visibility = View.GONE
-        showUpdateSheet()
+        if (updateTag != null) {
+            showStamp()
+            showUpdateSheet()
+        } else {
+            // Restored before any fetch landed (e.g. offline): bring the stamp
+            // back immediately as feedback, then open the sheet once fetched.
+            // Without release info the stamp cannot open a sheet yet, so fall
+            // back to re-fetching when tapped.
+            restoreNeedsFetch = true
+            textUpdateVersion.text = "…"
+            stampUpdate.visibility = View.VISIBLE
+            stampUpdate.alpha = 1f
+            headerKeycap.setPadding(headerKeycap.paddingStart, headerKeycap.paddingTop, p(100), headerKeycap.paddingBottom)
+            checkNow(auto = false, openSheetWhenFound = true)
+        }
+    }
+
+    /** Keeps the header badge consistent with prefs and in-memory release info. */
+    private fun syncUpdateBadge() {
+        if (cardUpdate.visibility == View.VISIBLE) return
+        when {
+            Prefs.ignoredUpdateTag(this) != null -> showIgnoredRow()
+            updateTag != null -> showStamp()
+            else -> hideUpdate()
+        }
     }
 
     /** Nothing to offer: no stamp, no sheet, no ignored row. */
@@ -574,13 +640,21 @@ class MainActivity : Activity() {
             Toast.makeText(this, R.string.update_failed, Toast.LENGTH_SHORT).show()
             return
         }
-        // Already downloaded once for this version: install straight away.
-        if (Prefs.downloadedUpdateTag(this) == tag && updateFile != null) {
-            UpdateDownloader.install(this, updateFile!!)
-            return
-        }
         val dir = getExternalFilesDir(null) ?: run {
             Toast.makeText(this, R.string.update_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        // Already downloaded once for this version (even in an earlier process):
+        // reuse the file on disk instead of downloading again.
+        val cached = File(dir, "update.apk")
+        if (Prefs.downloadedUpdateTag(this) == tag && cached.isFile && cached.length() > 0L) {
+            updateFile = cached
+            progressUpdate.progress = 100
+            textUpdatePct.text = getString(R.string.update_pct, 100)
+            textUpdateMeta.text = getString(R.string.update_downloaded)
+            textUpdateEta.text = ""
+            setUpdateState(UpdateState.READY)
+            UpdateDownloader.install(this, cached)
             return
         }
         val handle = UpdateDownloader.Handle()
@@ -591,23 +665,24 @@ class MainActivity : Activity() {
         UpdateDownloader.download(
             url, dir, handle,
             onProgress = { read, total ->
-                if (updateState != UpdateState.DOWNLOADING) return@download
-                progressUpdate.progress = if (total > 0) ((read * 100) / total).toInt() else 0
-                textUpdatePct.text = if (total > 0) "${read * 100 / total}%" else "…"
+                if (isDestroyed || updateState != UpdateState.DOWNLOADING) return@download
+                val pct = if (total > 0) ((read * 100) / total).toInt() else 0
+                progressUpdate.progress = pct
+                textUpdatePct.text = if (total > 0) getString(R.string.update_pct, pct) else "…"
                 textUpdateMeta.text = if (total > 0) {
-                    String.format("%.1f / %.1f MB", read / 1048576.0, total / 1048576.0)
+                    String.format(Locale.getDefault(), "%.1f / %.1f MB", read / 1048576.0, total / 1048576.0)
                 } else {
-                    String.format("%.1f MB", read / 1048576.0)
+                    String.format(Locale.getDefault(), "%.1f MB", read / 1048576.0)
                 }
                 textUpdateEta.text = if (total > 0 && read > 0) {
                     val seconds = (SystemClock.elapsedRealtime() - downloadStartMs) / 1000.0
-                    val speed = read / seconds
-                    if (speed > 0) "约 ${((total - read) / speed).toInt()} 秒" else ""
+                    val speed = if (seconds > 0) read / seconds else 0.0
+                    if (speed > 0) getString(R.string.update_eta, ((total - read) / speed).toInt()) else ""
                 } else ""
             },
             onDone = { file ->
-                updateHandle = null
-                if (updateState != UpdateState.DOWNLOADING) return@download
+                if (updateHandle === handle) updateHandle = null
+                if (isDestroyed || updateState != UpdateState.DOWNLOADING) return@download
                 if (file == null) {
                     Toast.makeText(this, R.string.update_download_failed, Toast.LENGTH_SHORT).show()
                     setUpdateState(UpdateState.SHEET)
@@ -615,7 +690,7 @@ class MainActivity : Activity() {
                     updateFile = file
                     Prefs.setDownloadedUpdate(this, updateTag)
                     progressUpdate.progress = 100
-                    textUpdatePct.text = "100%"
+                    textUpdatePct.text = getString(R.string.update_pct, 100)
                     textUpdateMeta.text = getString(R.string.update_downloaded)
                     textUpdateEta.text = ""
                     setUpdateState(UpdateState.READY)
@@ -676,13 +751,7 @@ class MainActivity : Activity() {
                         if (ImeSwitcher.canDirectSwitch(this)) {
                             refresh()
                         } else {
-                            val ok = RootHelper.grantSelf(this)
-                            Toast.makeText(
-                                this,
-                                getString(if (ok) R.string.toast_root_granted else R.string.toast_root_failed),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            if (ok) onDirectSwitchChanged() else refresh()
+                            doRootGrant(showAdbOnFail = false)
                         }
                     }
                     2 -> shizukuAction()
@@ -734,21 +803,56 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private var rootBusy = false
+
+    private fun doRootGrant(showAdbOnFail: Boolean) {
+        if (rootBusy) return
+        rootBusy = true
+        Toast.makeText(this, R.string.root_requesting, Toast.LENGTH_LONG).show()
+        RootHelper.grantSelf(this) { ok ->
+            rootBusy = false
+            if (isDestroyed) return@grantSelf
+            if (ok) {
+                Toast.makeText(this, R.string.toast_root_granted, Toast.LENGTH_SHORT).show()
+                onDirectSwitchChanged()
+            } else if (showAdbOnFail) {
+                showAdbCommand(
+                    R.string.adb_guide_title,
+                    "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
+                )
+            } else {
+                Toast.makeText(this, R.string.toast_root_failed, Toast.LENGTH_SHORT).show()
+                refresh()
+            }
+        }
+    }
+
+    private fun doRootRevoke(showAdbOnFail: Boolean) {
+        if (rootBusy) return
+        rootBusy = true
+        Toast.makeText(this, R.string.root_requesting, Toast.LENGTH_LONG).show()
+        RootHelper.revokeSelf(this) { ok ->
+            rootBusy = false
+            if (isDestroyed) return@revokeSelf
+            if (ok) {
+                Toast.makeText(this, R.string.toast_direct_off, Toast.LENGTH_SHORT).show()
+                onDirectSwitchChanged()
+            } else if (showAdbOnFail) {
+                showAdbCommand(
+                    R.string.adb_revoke_title,
+                    "adb shell pm revoke $packageName android.permission.WRITE_SECURE_SETTINGS"
+                )
+            } else {
+                Toast.makeText(this, R.string.toast_revoke_failed, Toast.LENGTH_SHORT).show()
+                refresh()
+            }
+        }
+    }
+
     private fun doGrantDirect() {
         when {
             ShizukuHelper.running() && ShizukuHelper.permitted() -> tryGrantViaShizuku()
-            else -> {
-                val ok = RootHelper.grantSelf(this)
-                if (ok) {
-                    Toast.makeText(this, R.string.toast_root_granted, Toast.LENGTH_SHORT).show()
-                    onDirectSwitchChanged()
-                } else {
-                    showAdbCommand(
-                        R.string.adb_guide_title,
-                        "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
-                    )
-                }
-            }
+            else -> doRootGrant(showAdbOnFail = true)
         }
     }
 
@@ -767,18 +871,7 @@ class MainActivity : Activity() {
                         onDirectSwitchChanged()
                     }
                 }
-            else -> {
-                val ok = RootHelper.revokeSelf(this)
-                if (ok) {
-                    Toast.makeText(this, R.string.toast_direct_off, Toast.LENGTH_SHORT).show()
-                    onDirectSwitchChanged()
-                } else {
-                    showAdbCommand(
-                        R.string.adb_revoke_title,
-                        "adb shell pm revoke $packageName android.permission.WRITE_SECURE_SETTINGS"
-                    )
-                }
-            }
+            else -> doRootRevoke(showAdbOnFail = true)
         }
     }
 
