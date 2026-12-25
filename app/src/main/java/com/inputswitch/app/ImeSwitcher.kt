@@ -130,14 +130,27 @@ object ImeSwitcher {
         val id = currentImeId(context) ?: return context.getString(R.string.unknown)
         // Fast path for notifications / tile: label of the one current IME only,
         // without loading icons for every installed keyboard.
-        try {
-            imm(context).enabledInputMethodList.firstOrNull { it.id == id }
-                ?.let { return it.loadLabel(context.packageManager).toString() }
-        } catch (_: Exception) {
-        }
+        currentIme(context)?.let { return it.loadLabel(context.packageManager).toString() }
         enabledImes(context).firstOrNull { it.id == id }?.let { return it.label }
         // Currently selected IME may not appear in the enabled list on some ROMs; show its package.
         return id.substringBefore('/')
+    }
+
+    /** Icon of the keyboard in use right now, or null when it cannot be resolved. */
+    fun currentImeIcon(context: Context): Drawable? = try {
+        currentIme(context)?.loadIcon(context.packageManager)
+    } catch (_: Exception) {
+        null
+    }
+
+    /** The current IME from the cheap system list — null when that list is incomplete. */
+    private fun currentIme(context: Context): InputMethodInfo? {
+        val id = currentImeId(context) ?: return null
+        return try {
+            imm(context).enabledInputMethodList.firstOrNull { it.id == id }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     fun canDirectSwitch(context: Context): Boolean =
@@ -196,9 +209,10 @@ object ImeSwitcher {
     /**
      * Watches DEFAULT_INPUT_METHOD while the service runs so external switches
      * immediately update last-keyboard memory, the notification text and the tile.
-     * Caller must unregister the returned observer in onDestroy.
+     * [onChange] runs afterwards on the main thread — the bubble refreshes its
+     * icon there. Caller must unregister the returned observer in onDestroy.
      */
-    fun registerImeObserver(context: Context): ContentObserver {
+    fun registerImeObserver(context: Context, onChange: () -> Unit = {}): ContentObserver {
         val appContext = context.applicationContext
         recordSeenIme(appContext)
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -206,6 +220,7 @@ object ImeSwitcher {
                 recordSeenIme(appContext)
                 refreshTile(appContext)
                 SwitchReceiver.refreshNotification(appContext)
+                onChange()
             }
         }
         context.contentResolver.registerContentObserver(

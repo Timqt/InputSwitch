@@ -53,12 +53,7 @@ object UpdateChecker {
                     }
                 }
 
-                val notes = json.optString("body")
-                    .split(Regex("\\s+"))
-                    .filter { it.isNotBlank() }
-                    .joinToString(" ")
-                    .let { if (it.length > 140) "${it.take(140)}…" else it }
-                    .takeIf { it.isNotEmpty() }
+                val notes = plainNotes(json.optString("body"))
 
                 if (tag == null) null else ReleaseInfo(tag, apkUrl ?: firstUrl, notes)
             }
@@ -68,6 +63,34 @@ object UpdateChecker {
             conn.disconnect()
         }
         return result
+    }
+
+    /** Longer release notes are cut for the update card. */
+    private const val NOTES_MAX = 220
+
+    /**
+     * GitHub's release body as plain text for the update card. Markdown marks
+     * are dropped. So is the "Full Changelog" compare line and the "… in
+     * <link>" tail GitHub puts after each change: those are web links, they
+     * lead nowhere from the app, and a long URL wraps mid-token on a phone.
+     */
+    fun plainNotes(body: String): String {
+        val text = body.lines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("**Full Changelog**") }
+            .map { line ->
+                line
+                    .replace(Regex("^#+\\s*"), "")
+                    .replace(Regex("^[-*+]\\s+"), "· ")
+                    .replace("**", "")
+                    .replace(Regex("\\[([^\\]]+)]\\([^)]*\\)"), "$1")
+                    .replace(Regex("\\s+in\\s+https?://\\S+$"), "")
+                    .replace(Regex("<[^>]+>"), "")
+                    .trim()
+            }
+            .filter { it.isNotEmpty() && !it.matches(Regex("https?://\\S+")) }
+            .joinToString("\n")
+        return if (text.length > NOTES_MAX) text.take(NOTES_MAX).trimEnd() + "…" else text
     }
 
     /** Component-wise semantic comparison ("v1.3.1" vs "1.3.0"). */

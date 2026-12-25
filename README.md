@@ -11,7 +11,7 @@ A tiny, open-source Android tool for **switching input methods (keyboards) in on
 
 Android's built-in switching flow is buried in system settings or takes several taps. InputSwitch gives you three fast entry points:
 
-- **Floating bubble** — always there while the floating switch is on; tap to expand a panel listing all keyboards, tap one to switch (without direct switching the tap opens the system picker instead). Long-press it to flip straight back to the previous keyboard. It tucks itself into a thin sliver at the nearest edge when idle, and while InputSwitch's own screen is in front.
+- **Floating bubble** — always there while the floating switch is on, showing the icon of the keyboard currently in use. With exactly two keyboards a tap flips straight to the other one and a long press opens the panel listing all keyboards; with more, a tap opens the panel and a long press flips back to the previous keyboard (without direct switching a tap opens the system picker instead). The panel's last row opens the system's keyboard settings. Drag the bubble to the bottom of the screen to turn it off. It tucks itself into a thin sliver at the nearest edge when idle, and while InputSwitch's own screen is in front.
 - **Quick Settings tile** — add the tile to your notification shade; it always shows the current keyboard, and one tap cycles back to the previous keyboard.
 - **Persistent notification** — buttons for up to 3 keyboards plus an "Other…" picker action, right in the notification shade (without direct switching it is a single "Choose keyboard…" action).
 
@@ -104,7 +104,7 @@ This project: <https://github.com/Timqt/InputSwitch>
 
 系统自带的切换入口要么藏在设置深处，要么要点好几下。InputSwitch 提供三个快速入口：
 
-- **悬浮球** —— 悬浮开关打开时常驻；点击展开面板列出所有输入法，点选即切（未授权一键直切时，点击直接弹系统选择器）；长按直接切回上一个输入法。闲置后自动贴边收成小条，在 InputSwitch 自己的界面里也会收起，不挡内容。
+- **悬浮球** —— 悬浮开关打开时常驻，显示当前输入法的图标。只有两个输入法时，点击直接切到另一个，长按打开面板；输入法更多时，点击打开面板列出所有输入法并点选即切，长按切回上一个输入法（未授权一键直切时，点击直接弹系统选择器）。面板最后一行可打开系统的输入法设置。把悬浮球拖到屏幕底部中间即可关闭。闲置后自动贴边收成小条，在 InputSwitch 自己的界面里也会收起，不挡内容。
 - **快捷设置磁贴** —— 添加到下拉通知栏，磁贴始终显示当前输入法，单击即可切回上一个输入法。
 - **常驻通知** —— 通知栏直接放置最多 3 个输入法按钮，外加一个「其他…」弹出选择器（未授权一键直切时只有一个「选择输入法…」按钮）。
 

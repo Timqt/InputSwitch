@@ -43,7 +43,7 @@
     <string name="current_tag">current</string>
 
     <string name="sw_floating">Floating bubble</string>
-    <string name="sw_floating_desc">Draggable bubble over any app; long press flips back</string>
+    <string name="sw_floating_desc">Shows the icon of the current keyboard; tap or long-press to switch, drag to the bottom to turn off</string>
     <string name="sw_notification">Persistent notification</string>
     <string name="sw_notification_desc">Switch buttons in the notification shade</string>
 
@@ -91,6 +91,10 @@
     <string name="debug_log_copy">Copy log</string>
     <string name="debug_log_empty">No entries yet — open a text field first, then come back.</string>
     <string name="panel_title">Switch keyboard</string>
-    <string name="bubble_desc">Switch keyboard — long press for the previous one</string>
+    <string name="bubble_desc_toggle">Switch keyboard — tap for the other keyboard, long press for the list</string>
+    <string name="bubble_desc_panel">Switch keyboard — tap for the list, long press for the previous one</string>
+    <string name="panel_manage">Manage keyboards</string>
+    <string name="drop_target_off">Release to turn off the bubble</string>
+    <string name="toast_bubble_off">Floating bubble is off — turn it back on in InputSwitch</string>
     <string name="toast_overlay_missing">Overlay permission not granted — enable "Display over other apps" first</string>
 </resources>

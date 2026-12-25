@@ -12,6 +12,9 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The annotated tag itself is read below for the release notes.
+          fetch-depth: 0
 
       - name: Set up JDK 17
         uses: actions/setup-java@v5
@@ -73,9 +76,15 @@ jobs:
           name: InputSwitch-apk
           path: app/build/outputs/apk/release/InputSwitch-*.apk
 
+      # The release notes are the annotated tag's message: it is what the app
+      # shows in its update card. GitHub's generated list is appended after it.
+      - name: Release notes from the annotated tag
+        run: git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > release-notes.md
+
       - name: Publish to GitHub Releases
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: app/build/outputs/apk/release/InputSwitch-*.apk
+          body_path: release-notes.md
           generate_release_notes: true

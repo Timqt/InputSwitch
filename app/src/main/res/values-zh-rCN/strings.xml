@@ -42,7 +42,7 @@
     <string name="current_tag">当前</string>
 
     <string name="sw_floating">悬浮球</string>
-    <string name="sw_floating_desc">可拖动贴边收缩，长按切回上一个</string>
+    <string name="sw_floating_desc">显示当前输入法图标；点按或长按切换，拖到底部中间可关闭</string>
     <string name="sw_notification">常驻通知</string>
     <string name="sw_notification_desc">在通知栏放置切换按钮</string>
 
@@ -88,6 +88,10 @@
     <string name="debug_log_copy">复制日志</string>
     <string name="debug_log_empty">暂无记录——先去打开一个输入框，再回来看看。</string>
     <string name="panel_title">切换输入法</string>
-    <string name="bubble_desc">切换输入法，长按切回上一个</string>
+    <string name="bubble_desc_toggle">切换输入法：点按切到另一个输入法，长按打开列表</string>
+    <string name="bubble_desc_panel">切换输入法：点按打开列表，长按切回上一个</string>
+    <string name="panel_manage">管理输入法</string>
+    <string name="drop_target_off">松手关闭悬浮球</string>
+    <string name="toast_bubble_off">悬浮球已关闭，可在 InputSwitch 中重新开启</string>
     <string name="toast_overlay_missing">未获得悬浮窗权限，请先开启「显示在其他应用上层」</string>
 </resources>

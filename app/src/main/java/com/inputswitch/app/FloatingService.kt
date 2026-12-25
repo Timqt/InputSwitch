@@ -1,5 +1,8 @@
 package com.inputswitch.app
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
@@ -22,6 +25,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -33,23 +37,36 @@ import android.widget.Toast
  *  - the persistent switcher notification (buttons per keyboard + a picker action)
  *  - the draggable floating bubble that expands into a keyboard panel
  *
- * Bubble behavior: drag and drop anywhere morphs it into a bar docked at the
- * nearest screen edge, tucked mostly off-screen so only a grab sliver shows.
- * Tapping the sliver slides the bubble back out and opens the panel; once the
+ * Bubble behavior: it shows the icon of the keyboard currently in use. Drag
+ * and drop anywhere docks it at the nearest screen edge, tucked partly
+ * off-screen so only a grab sliver shows. A tap on the sliver slides the
+ * bubble back out; with exactly two keyboards it then flips straight to the
+ * other one and a long press opens the panel, with more keyboards it is the
+ * other way round (tap opens the panel, long press flips). Dropping the
+ * bubble on the target at the bottom of the screen switches it off. Once the
  * panel closes the bubble tucks itself back to the edge after a short idle.
  * While direct switching is not authorized the panel could not switch
  * anything, so a tap goes straight to the system picker instead.
  *
  * The service is also the long-lived home for watching DEFAULT_INPUT_METHOD:
  * switches made outside InputSwitch (globe key, system settings) update the
- * "last keyboard" memory, notification text and QS tile right away.
+ * "last keyboard" memory, the bubble icon, notification text and QS tile
+ * right away.
  */
 class FloatingService : Service() {
 
     private lateinit var wm: WindowManager
-    private var bubble: View? = null
+    private var bubble: ImageView? = null
     private var panel: View? = null
     private var imeObserver: ContentObserver? = null
+
+    /** The "release to turn off" pill shown while the bubble is being dragged. */
+    private var dropTarget: TextView? = null
+    private var dropHot = false
+
+    /** A running slide of the bubble window, and the x it is heading to. */
+    private var bubbleAnim: ValueAnimator? = null
+    private var bubbleAnimX: Int? = null
 
     private var docked = false
     private var dockSide = SIDE_LEFT
@@ -78,7 +95,7 @@ class FloatingService : Service() {
             NotificationChannel(CHANNEL_ID, getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_LOW)
         )
         syncForeground()
-        imeObserver = ImeSwitcher.registerImeObserver(this)
+        imeObserver = ImeSwitcher.registerImeObserver(this) { refreshBubbleIcon() }
         DebugLog.add("service started, floating=${Prefs.floatingEnabled(this)}")
         if (Prefs.floatingEnabled(this)) {
             // Keep the position the user left it at across reboots / process
@@ -89,31 +106,38 @@ class FloatingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_SET_FLOATING -> {
-                val show = intent.getBooleanExtra(EXTRA_SHOW, false)
-                DebugLog.add("set floating=$show")
-                if (show) {
-                    // Every time the bubble is switched on by the user it starts
-                    // at the default spot on the left edge.
-                    resetBubblePosition()
-                    hideBubble()
-                    showBubble()
-                } else {
-                    hideBubble()
-                }
-            }
-            // Falls through to syncForeground(): refreshing foreground state IS
-            // the work for this action (start/stop notification with the switch).
+            ACTION_SET_FLOATING -> setFloating(intent.getBooleanExtra(EXTRA_SHOW, false))
+            // Falls through to syncServiceState(): refreshing foreground state
+            // IS the work for this action (start/stop notification with the switch).
             ACTION_SET_NOTIFICATION -> Unit
             ACTION_APP_IN_FRONT -> setAppInFront(intent.getBooleanExtra(EXTRA_SHOW, false))
         }
+        syncServiceState()
+        return START_STICKY
+    }
+
+    /** The floating switch, turned from the app or by dropping the bubble on its "off" target. */
+    private fun setFloating(show: Boolean) {
+        Prefs.setFloating(this, show)
+        DebugLog.add("set floating=$show")
+        if (show) {
+            // Every time the bubble is switched on by the user it starts
+            // at the default spot on the left edge.
+            resetBubblePosition()
+            hideBubble()
+            showBubble()
+        } else {
+            hideBubble()
+        }
+    }
+
+    private fun syncServiceState() {
         if (!Prefs.floatingEnabled(this) && !Prefs.notificationEnabled(this)) {
             // Both switches are off: nothing is left for the service to do.
             stopSelf()
         } else {
             syncForeground()
         }
-        return START_STICKY
     }
 
     /**
@@ -148,11 +172,12 @@ class FloatingService : Service() {
         super.onConfigurationChanged(newConfig)
         // Rotation / multi-window resize: never leave the bubble (or panel)
         // stranded outside the new screen bounds.
+        bubbleAnim?.cancel()
         bubble?.let { view ->
             val params = view.layoutParams as WindowManager.LayoutParams
             if (docked) {
                 params.x = dockedBarX(dockSide)
-                params.y = params.y.coerceIn(minTopY(), maxDockedY())
+                params.y = params.y.coerceIn(minTopY(), maxBubbleY())
             } else {
                 params.x = params.x.coerceIn(0, maxOf(0, screenW() - bubbleSizePx()))
                 params.y = params.y.coerceIn(minTopY(), maxBubbleY())
@@ -198,7 +223,7 @@ class FloatingService : Service() {
     private fun dockNearest(view: View) {
         val params = view.layoutParams as WindowManager.LayoutParams
         val side = if (params.x + params.width / 2f < screenW() / 2f) SIDE_LEFT else SIDE_RIGHT
-        params.y = params.y.coerceIn(minTopY(), maxDockedY())
+        params.y = params.y.coerceIn(minTopY(), maxBubbleY())
         docked = true
         dockSide = side
         Prefs.setBubbleDock(this, true, side)
@@ -226,10 +251,16 @@ class FloatingService : Service() {
             if (!docked) {
                 tuckedForApp = true
                 dockNearest(view)
+            } else {
+                // Already docked by the user: just narrow the sliver.
+                applyDockedLook(view, dockSide)
             }
-        } else if (tuckedForApp) {
-            tuckedForApp = false
-            untuckBubble(view)
+        } else {
+            if (docked) applyDockedLook(view, dockSide)
+            if (tuckedForApp) {
+                tuckedForApp = false
+                untuckBubble(view)
+            }
         }
     }
 
@@ -238,40 +269,59 @@ class FloatingService : Service() {
         docked = false
         Prefs.setBubbleDock(this, false, dockSide)
         val params = view.layoutParams as WindowManager.LayoutParams
-        params.x = Prefs.bubbleX(this).coerceIn(0, maxOf(0, screenW() - bubbleSizePx()))
+        val x = Prefs.bubbleX(this).coerceIn(0, maxOf(0, screenW() - bubbleSizePx()))
         params.y = Prefs.bubbleY(this).coerceIn(minTopY(), maxBubbleY())
-        applyBubbleLook(view)
+        applyBubbleLook(view, x)
+    }
+
+    /**
+     * A tap (or the long press that opens the panel) on the sliver: slide
+     * fully on screen near the same edge and back to the bubble look.
+     */
+    private fun expandFromDock(view: View) {
+        docked = false
+        Prefs.setBubbleDock(this, false, dockSide)
+        val params = view.layoutParams as WindowManager.LayoutParams
+        val margin = dp(12)
+        val x = if (dockSide == SIDE_LEFT) margin else screenW() - bubbleSizePx() - margin
+        params.y = params.y.coerceIn(minTopY(), maxBubbleY())
+        Prefs.setBubblePos(this, x, params.y)
+        Prefs.setBubbleDockY(this, params.y)
+        applyBubbleLook(view, x)
     }
 
     // ---- Floating bubble -------------------------------------------------
 
+    /** Docked or not, the bubble is always this square: only its x ever changes. */
     private fun bubbleSizePx(): Int = dp(46)
-    private fun barWidthPx(): Int = dp(BAR_WIDTH_DP)
-    private fun barHeightPx(): Int = dp(46)
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     private fun screenW(): Int = resources.displayMetrics.widthPixels
     private fun screenH(): Int = resources.displayMetrics.heightPixels
 
-    /** Bounds that keep a bubble or docked bar clear of status bar and nav bar. */
+    /** Bounds that keep the bubble clear of status bar and nav bar. */
     private fun minTopY(): Int = statusBarHeight()
     private fun maxBubbleY(): Int = maxOf(minTopY(), screenH() - navBarHeight() - bubbleSizePx())
-    private fun maxDockedY(): Int = maxOf(minTopY(), screenH() - navBarHeight() - barHeightPx())
 
-    /** Undocked keycap: even padding, plus room for the 4dp shadow below. */
+    /** Undocked keycap: the keyboard icon gets the room, plus space for the 4dp shadow below. */
     private fun bubblePadding(view: View) {
-        view.setPadding(dp(11), dp(9), dp(11), dp(13))
+        view.setPadding(dp(9), dp(7), dp(9), dp(11))
     }
 
     /**
-     * Docked: only the [DOCKED_VISIBLE_DP] sliver is on screen, so the icon is
-     * pushed into it — a centred icon would be sliced in half by the edge.
+     * Docked: only a sliver is on screen, so the icon is pushed into it — a
+     * centred icon would be sliced in half by the edge. While our own screen
+     * is in front the sliver is narrower (see [IN_APP_HIDDEN_DP]) and only
+     * has room for a smaller icon.
      */
     private fun dockedPadding(view: View, side: Int) {
-        val push = dp(DOCKED_VISIBLE_DP - 6)
-        if (side == SIDE_LEFT) view.setPadding(push, dp(9), 0, dp(13))
-        else view.setPadding(0, dp(9), push, dp(13))
+        val push = dockedHiddenPx() + dp(2)
+        val icon = dp(if (appInFront) 20 else 24)
+        val other = bubbleSizePx() - push - icon
+        val top = (bubbleSizePx() - icon) / 2 - dp(2)
+        if (side == SIDE_LEFT) view.setPadding(push, top, other, bubbleSizePx() - icon - top)
+        else view.setPadding(other, top, push, bubbleSizePx() - icon - top)
     }
 
     @SuppressLint("InternalInsetResource", "DiscouragedApi")
@@ -296,10 +346,15 @@ class FloatingService : Service() {
 
     /** Docked keycap hides part of its width off-screen, leaving a grab sliver. */
     private fun dockedBarX(side: Int): Int {
-        val hidden = dp(DOCKED_HIDDEN_DP)
+        val hidden = dockedHiddenPx()
         return if (side == SIDE_LEFT) -hidden
-        else screenW() - barWidthPx() + hidden
+        else screenW() - bubbleSizePx() + hidden
     }
+
+    /** How much of the docked keycap hides off-screen: all but a 32dp sliver,
+     *  or all but 24dp while our own screen is in front — that keeps it inside
+     *  the page margin, clear of the text on the app's cards. */
+    private fun dockedHiddenPx(): Int = dp(if (appInFront) IN_APP_HIDDEN_DP else DOCKED_HIDDEN_DP)
 
     private fun updateLayout(view: View, params: WindowManager.LayoutParams) {
         if (view.parent != null) {
@@ -307,22 +362,46 @@ class FloatingService : Service() {
         }
     }
 
-    private fun applyDockedLook(view: View, side: Int) {
+    /**
+     * Moves the bubble window to [x]. Docked and undocked are the same square,
+     * so tucking and sliding out are purely a slide — without it the bubble
+     * jumps between its two spots and reads as "it vanished".
+     */
+    private fun moveBubbleTo(view: View, x: Int) {
+        bubbleAnim?.cancel()
         val params = view.layoutParams as WindowManager.LayoutParams
-        params.width = barWidthPx()
-        params.height = barHeightPx()
-        params.x = dockedBarX(side)
-        dockedPadding(view, side)
-        updateLayout(view, params)
+        if (params.x == x) {
+            // Nothing to slide, but the caller may have moved y — push it too.
+            updateLayout(view, params)
+            return
+        }
+        bubbleAnimX = x
+        bubbleAnim = ValueAnimator.ofInt(params.x, x).apply {
+            duration = BUBBLE_ANIM_MS
+            interpolator = DecelerateInterpolator()
+            addUpdateListener {
+                params.x = it.animatedValue as Int
+                updateLayout(view, params)
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    bubbleAnimX = null
+                    bubbleAnim = null
+                }
+            })
+            start()
+        }
     }
 
-    private fun applyBubbleLook(view: View) {
+    private fun applyDockedLook(view: View, side: Int) {
+        dockedPadding(view, side)
+        moveBubbleTo(view, dockedBarX(side))
+    }
+
+    private fun applyBubbleLook(view: View, x: Int) {
         view.setBackgroundResource(R.drawable.bg_bubble)
-        val params = view.layoutParams as WindowManager.LayoutParams
-        params.width = bubbleSizePx()
-        params.height = bubbleSizePx()
         bubblePadding(view)
-        updateLayout(view, params)
+        moveBubbleTo(view, x)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -335,10 +414,7 @@ class FloatingService : Service() {
         }
 
         val view = ImageView(this).apply {
-            setImageResource(R.drawable.ic_swap)
-            setColorFilter(getColor(R.color.fg))
             setBackgroundResource(R.drawable.bg_bubble)
-            contentDescription = getString(R.string.bubble_desc)
             bubblePadding(this)
         }
         val params = WindowManager.LayoutParams(
@@ -363,10 +439,8 @@ class FloatingService : Service() {
             // Restore docked geometry directly on the params (the view is not
             // attached yet, so layoutParams is null until addView).
             dockSide = Prefs.bubbleSide(this)
-            params.width = barWidthPx()
-            params.height = barHeightPx()
             params.x = dockedBarX(dockSide)
-            params.y = Prefs.bubbleDockY(this).coerceIn(minTopY(), maxDockedY())
+            params.y = Prefs.bubbleDockY(this).coerceIn(minTopY(), maxBubbleY())
             dockedPadding(view, dockSide)
         }
 
@@ -376,13 +450,13 @@ class FloatingService : Service() {
         var moved = false
         var wasDocked = false
         var longPressed = false
-        // Long press = flip to the previous keyboard (what the tile does), so the
-        // most frequent switch needs no panel. Only armed when direct switching
-        // is authorized — otherwise it degrades to a plain tap.
+        // Long press is the second-fastest way to switch (see onBubbleLongPress),
+        // so the most frequent switches need no panel. Only armed when direct
+        // switching is authorized — otherwise it degrades to a plain tap.
         val longPress = Runnable {
             if (ImeSwitcher.canDirectSwitch(this)) {
                 longPressed = true
-                onBubbleLongPress()
+                onBubbleLongPress(wasDocked)
             }
         }
 
@@ -390,6 +464,8 @@ class FloatingService : Service() {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     cancelAutoDock()
+                    // A slide still under way stops where it is; the drag continues from there.
+                    bubbleAnim?.cancel()
                     // The user owns the bubble from here on.
                     tuckedForApp = false
                     wasDocked = docked
@@ -407,51 +483,50 @@ class FloatingService : Service() {
                         if (!moved) {
                             moved = true
                             mainHandler.removeCallbacks(longPress)
+                            showDropTarget()
                         }
                         // Keep the bubble inside reachable bounds even mid-drag
                         // (FLAG_LAYOUT_NO_LIMITS would happily allow off-screen).
-                        val minX = -barWidthPx() / 2
-                        val maxX = maxOf(minX, screenW() - barWidthPx() / 2)
+                        val minX = -bubbleSizePx() / 2
+                        val maxX = maxOf(minX, screenW() - bubbleSizePx() / 2)
                         params.x = (startPx + dx.toInt()).coerceIn(minX, maxX)
-                        params.y = (startPy + dy.toInt()).coerceIn(minTopY(), maxDockedY())
+                        params.y = (startPy + dy.toInt()).coerceIn(minTopY(), maxBubbleY())
                         updateLayout(v, params)
+                        setDropTargetHot(inDropZone(params.x, params.y))
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     mainHandler.removeCallbacks(longPress)
+                    hideDropTarget()
                     if (longPressed) {
-                        // The long press already did the work; a docked sliver
-                        // was never moved, so just put it back.
-                        if (wasDocked) {
+                        // The long press already did the work. A flip leaves the
+                        // sliver where it was; the panel keeps the bubble out beside it.
+                        if (panel == null && wasDocked) {
                             docked = true
                             applyDockedLook(v, dockSide)
                         }
                     } else if (moved) {
-                        // Any drop docks: snap to the nearest edge and tuck
-                        // most of the bar off-screen, leaving a small sliver.
-                        dockNearest(v)
-                    } else {
-                        if (wasDocked) {
-                            docked = false
-                            Prefs.setBubbleDock(this@FloatingService, false, dockSide)
-                            // Slide fully on screen near the same edge and restore
-                            // the circle size — staying at the edge coordinate with
-                            // the smaller size would look like a deformed sliver.
-                            val margin = dp(12)
-                            params.x = if (dockSide == SIDE_LEFT) margin
-                            else screenW() - bubbleSizePx() - margin
-                            params.y = params.y.coerceIn(minTopY(), maxBubbleY())
-                            Prefs.setBubblePos(this@FloatingService, params.x, params.y)
-                            Prefs.setBubbleDockY(this@FloatingService, params.y)
-                            applyBubbleLook(v)
+                        val off = inDropZone(params.x, params.y)
+                        if (off) {
+                            setFloating(false)
+                            syncServiceState()
+                            Toast.makeText(this, R.string.toast_bubble_off, Toast.LENGTH_SHORT).show()
+                            DebugLog.add("bubble turned off by drag")
+                        } else {
+                            // Any other drop docks: snap to the nearest edge and tuck
+                            // part of the keycap off-screen, leaving a small sliver.
+                            dockNearest(v)
                         }
+                    } else {
+                        if (wasDocked) expandFromDock(v)
                         onBubbleTapped(event.downTime)
                     }
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     mainHandler.removeCallbacks(longPress)
+                    hideDropTarget()
                     when {
                         moved -> dockNearest(v)
                         wasDocked -> {
@@ -476,10 +551,14 @@ class FloatingService : Service() {
             dockNearest(view)
         }
         DebugLog.add("bubble shown")
+        refreshBubbleIcon()
     }
 
     private fun hideBubble() {
         cancelAutoDock()
+        bubbleAnim?.cancel()
+        bubbleAnimX = null
+        hideDropTarget()
         if (bubble != null) DebugLog.add("bubble hidden")
         bubble?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         bubble = null
@@ -487,16 +566,104 @@ class FloatingService : Service() {
         tuckedForApp = false
     }
 
+    /** Exactly two keyboards: flipping to the other one needs no list. */
+    private fun twoImes(): Boolean = ImeSwitcher.enabledImes(this).size == 2
+
     /**
-     * Long press on the bubble: flip between the current keyboard and the
-     * previous one — the same action the Quick Settings tile performs.
+     * The bubble wears the icon of the keyboard in use — that is what makes it
+     * readable as the keyboard switcher, and it is also the feedback after a
+     * switch. With no icon to show it falls back to the swap arrows.
      */
-    private fun onBubbleLongPress() {
+    private fun refreshBubbleIcon() {
+        val v = bubble ?: return
+        val icon = ImeSwitcher.currentImeIcon(this)
+        if (icon != null) {
+            v.setImageDrawable(icon)
+            v.clearColorFilter()
+        } else {
+            v.setImageResource(R.drawable.ic_swap)
+            v.setColorFilter(getColor(R.color.fg))
+        }
+        v.contentDescription = getString(
+            if (ImeSwitcher.canDirectSwitch(this) && twoImes()) R.string.bubble_desc_toggle
+            else R.string.bubble_desc_panel
+        )
+    }
+
+    // ---- Turning the bubble off by drag -----------------------------------
+
+    /**
+     * With two keyboards a tap already flips, so the long press opens the
+     * panel instead; with more, the long press flips between the last two
+     * keyboards — the same action the Quick Settings tile performs.
+     * [wasDocked]: the press started on the sliver, which has to slide out
+     * before a panel can sit beside it.
+     */
+    private fun onBubbleLongPress(wasDocked: Boolean) {
         // A queued press can outlive the bubble (service stopped mid-press).
         val v = bubble ?: return
         v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-        ImeSwitcher.cycle(this)
-        refreshNotification()
+        if (twoImes()) {
+            if (wasDocked) expandFromDock(v)
+            showPanel()
+        } else {
+            ImeSwitcher.cycle(this)
+            refreshNotification()
+        }
+    }
+
+    /** Bottom-center of the screen, under the "off" pill; the corners stay free for parking. */
+    private fun inDropZone(x: Int, y: Int): Boolean {
+        val centerX = x + bubbleSizePx() / 2f
+        val centerY = y + bubbleSizePx() / 2f
+        val bottom = screenH() - navBarHeight()
+        return centerY > bottom - dp(DROP_ZONE_DP) &&
+            kotlin.math.abs(centerX - screenW() / 2f) < dp(DROP_HALF_WIDTH_DP)
+    }
+
+    private fun showDropTarget() {
+        val v = dropTarget ?: TextView(this).apply {
+            setText(R.string.drop_target_off)
+            textSize = 13f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            setPadding(dp(16), dp(10), dp(16), dp(14))
+            try {
+                wm.addView(
+                    this,
+                    WindowManager.LayoutParams(
+                        WindowManager.LayoutParams.WRAP_CONTENT,
+                        WindowManager.LayoutParams.WRAP_CONTENT,
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                        PixelFormat.TRANSLUCENT
+                    ).apply {
+                        gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                        y = dp(24)
+                    }
+                )
+            } catch (_: Exception) {
+            }
+            dropTarget = this
+        }
+        dropHot = false
+        v.setBackgroundResource(R.drawable.bg_keycap)
+        v.setTextColor(getColor(R.color.muted))
+    }
+
+    /** Lights the pill up once the dragged bubble is over it. */
+    private fun setDropTargetHot(hot: Boolean) {
+        val v = dropTarget ?: return
+        if (hot == dropHot) return
+        dropHot = hot
+        v.setBackgroundResource(if (hot) R.drawable.bg_keycap_accent else R.drawable.bg_keycap)
+        v.setTextColor(getColor(if (hot) R.color.accent_ink else R.color.muted))
+        if (hot) v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+    }
+
+    private fun hideDropTarget() {
+        dropTarget?.let { try { wm.removeView(it) } catch (_: Exception) {} }
+        dropTarget = null
     }
 
     // ---- Expanding panel --------------------------------------------------
@@ -516,17 +683,24 @@ class FloatingService : Service() {
     }
 
     /**
-     * Tap: with direct switching authorized the panel is a real switcher.
-     * Without it no row could do what it says, so go straight to the system
-     * picker, which nothing of ours closes — hence the bubble tucks away on
-     * its own instead of waiting for a panel to close.
+     * Tap: with direct switching authorized the bubble is a real switcher —
+     * a flip when there are exactly two keyboards, the panel otherwise.
+     * Without the permission no row could do what it says, so go straight to
+     * the system picker, which nothing of ours closes — hence the bubble tucks
+     * away on its own instead of waiting for a panel to close.
      */
     private fun onBubbleTap() {
-        if (ImeSwitcher.canDirectSwitch(this)) {
-            showPanel()
-        } else {
+        if (!ImeSwitcher.canDirectSwitch(this)) {
             onUserActivity()
             ImeSwitcher.openPicker(this)
+        } else if (twoImes()) {
+            bubble?.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+            DebugLog.add("flip by tap")
+            ImeSwitcher.cycle(this)
+            refreshNotification()
+            onUserActivity()
+        } else {
+            showPanel()
         }
     }
 
@@ -599,6 +773,29 @@ class FloatingService : Service() {
             ).apply { bottomMargin = pad(10) })
         }
 
+        // Last row: the system's keyboard list, where keyboards get enabled and disabled.
+        box.addView(TextView(context).apply {
+            text = getString(R.string.panel_manage)
+            setTextColor(context.getColor(R.color.muted))
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setBackgroundResource(R.drawable.bg_panel_row_ripple)
+            setPadding(pad(14), pad(11), pad(14), pad(15))
+            minimumHeight = pad(44)
+            setOnClickListener {
+                DebugLog.add("open keyboard settings")
+                hidePanel()
+                try {
+                    startActivity(
+                        Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                } catch (_: Exception) {
+                }
+            }
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+
         val scrollable = imes.size > 5
         val content: View =
             if (scrollable) ScrollView(context).apply { addView(box) } else box
@@ -613,6 +810,8 @@ class FloatingService : Service() {
         val ph = content.measuredHeight
         val winH = if (scrollable) minOf(ph, pad(420)) else ph
         val bp = bubble?.layoutParams as? WindowManager.LayoutParams ?: return
+        // A slide may still be under way: sit beside where the bubble is heading.
+        val bx = bubbleAnimX ?: bp.x
 
         val params = WindowManager.LayoutParams(
             pw,
@@ -624,8 +823,8 @@ class FloatingService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            val onLeft = bp.x + bp.width / 2 < screenW() / 2
-            x = if (onLeft) bp.x + bp.width + pad(12) else bp.x - pad(12) - pw
+            val onLeft = bx + bp.width / 2 < screenW() / 2
+            x = if (onLeft) bx + bp.width + pad(12) else bx - pad(12) - pw
             y = bp.y + bp.height / 2 - winH / 2
             x = x.coerceIn(pad(8), maxOf(pad(8), screenW() - pw - pad(8)))
             val minY = minTopY()
@@ -679,14 +878,23 @@ class FloatingService : Service() {
         const val SIDE_LEFT = 0
         const val SIDE_RIGHT = 1
 
-        /** Docked bar width, and how much of it hides off-screen when tucked. */
-        private const val BAR_WIDTH_DP = 54
-        private const val DOCKED_HIDDEN_DP = 22
-        private const val DOCKED_VISIBLE_DP = BAR_WIDTH_DP - DOCKED_HIDDEN_DP
+        /** The bubble is a 46dp square; docked, this much of it hides off-screen. */
+        private const val DOCKED_HIDDEN_DP = 14
+
+        /** Docked while our own screen is in front: a narrower sliver that
+         *  stays inside the app's 16dp page margin and covers no text. */
+        private const val IN_APP_HIDDEN_DP = 22
 
         /** Idle time after a tap before the bubble tucks itself back to the edge. */
         private const val AUTO_DOCK_DELAY_MS = 1000L
 
+        /** Length of the slide between the docked and the expanded spot. */
+        private const val BUBBLE_ANIM_MS = 180L
+
+        /** Where a dropped bubble switches itself off: a band above the nav
+         *  bar, half this wide either side of the screen centre. */
+        private const val DROP_ZONE_DP = 120
+        private const val DROP_HALF_WIDTH_DP = 100
 
         fun buildNotification(context: Context): Notification {
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
