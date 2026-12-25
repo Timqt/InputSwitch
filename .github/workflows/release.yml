@@ -12,9 +12,6 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-        with:
-          # The annotated tag itself is read below for the release notes.
-          fetch-depth: 0
 
       - name: Set up JDK 17
         uses: actions/setup-java@v5
@@ -78,8 +75,12 @@ jobs:
 
       # The release notes are the annotated tag's message: it is what the app
       # shows in its update card. GitHub's generated list is appended after it.
+      # actions/checkout replaces the pushed tag with the bare commit, so the
+      # tag object itself has to be fetched again, under another name.
       - name: Release notes from the annotated tag
-        run: git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > release-notes.md
+        run: |
+          git fetch --no-tags origin "+refs/tags/$GITHUB_REF_NAME:refs/tags/release-notes"
+          git tag -l --format='%(contents)' release-notes > release-notes.md
 
       - name: Publish to GitHub Releases
         if: startsWith(github.ref, 'refs/tags/v')
