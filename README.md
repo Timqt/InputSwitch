@@ -24,14 +24,22 @@ Since Android 10, a normal app cannot silently change the system keyboard. Input
 | **Direct switching** (recommended) | Grant `WRITE_SECURE_SETTINGS` once — via **Shizuku** or **ADB** | True one-tap switch, no dialogs |
 | **System picker** (fallback) | Nothing — works out of the box | Every switch opens the system IME picker (one extra tap) |
 
+Open InputSwitch and switch **Direct switching** on. The app takes the shortest route that works on your device:
+
+| Route | When it is offered |
+| --- | --- |
+| **Shizuku** (no computer needed) | Shizuku is installed — and it is the first choice once it is running |
+| **Root** (one tap) | The device has `su` |
+| **ADB** (about 30 seconds) | Neither of the above, or as a fallback |
+
 **Option A — Shizuku (no computer needed):**
 
 1. Install [Shizuku](https://github.com/RikkaApps/Shizuku) and start it (via wireless debugging on Android 11+, or root).
-2. Open InputSwitch → tap **Authorize** next to the Shizuku row. Done.
+2. Open InputSwitch → switch **Direct switching** on. If Shizuku still has to be started or authorized, the app says so and continues on its own once you come back.
 
 **Option B — Root (one tap):**
 
-1. On a rooted device, open InputSwitch → tap **Root grant**. Done (Magisk-style `su`).
+1. On a rooted device, open InputSwitch → switch **Direct switching** on and confirm the superuser prompt.
 
 **Option C — ADB (about 30 seconds):**
 
@@ -44,7 +52,7 @@ Since Android 10, a normal app cannot silently change the system keyboard. Input
 
 3. Reopen InputSwitch — the app shows the same command with a copy button.
 
-Once granted, the Direct switching row shows an on/off switch — turning it off revokes the permission (via Shizuku, Root, or a one-tap ADB command).
+Switching **Direct switching** off revokes the permission the same way (via Shizuku, Root, or a copyable ADB command); Shizuku stops at every reboot, so start it again first if the app asks.
 
 ### Install
 
@@ -109,14 +117,22 @@ This project: <https://github.com/Timqt/InputSwitch>
 | **一键直切**（推荐） | 授权一次 `WRITE_SECURE_SETTINGS` —— **Shizuku** 或 **ADB** 任选 | 真正的一键切换，无任何弹窗 |
 | **系统选择器**（回退） | 无需任何操作，开箱即用 | 每次切换弹出系统输入法选择框（多一步） |
 
+打开 InputSwitch，打开「一键直切」开关即可。应用会自动选择当前设备上最省事的方式：
+
+| 方式 | 何时使用 |
+| --- | --- |
+| **Shizuku**（无需电脑） | 已安装 Shizuku；它运行时优先使用 |
+| **Root**（点一下就行） | 设备有 `su` |
+| **ADB**（约 30 秒） | 以上都没有，或作为备选 |
+
 **方式一 —— Shizuku（无需电脑）：**
 
 1. 安装并启动 [Shizuku](https://github.com/RikkaApps/Shizuku)（Android 11+ 可用无线调试启动，或 Root 启动）。
-2. 打开 InputSwitch → 点击 Shizuku 行的「授权」。完成。
+2. 打开 InputSwitch → 打开「一键直切」开关。如果 Shizuku 还需要启动或授权，应用会提示；完成后回到应用，会自动继续。
 
 **方式二 —— Root（点一下就行）：**
 
-1. 已 Root 的设备上，打开 InputSwitch → 点击「Root 授权」。完成（Magisk 等 `su`）。
+1. 已 Root 的设备上，打开 InputSwitch → 打开「一键直切」开关，在弹出的授权框中允许即可。
 
 **方式三 —— ADB（约 30 秒）：**
 
@@ -129,7 +145,7 @@ This project: <https://github.com/Timqt/InputSwitch>
 
 3. 重新打开 InputSwitch —— 应用内会显示同样这条命令，并带一键复制按钮。
 
-授权后「一键直切」行会出现开关——关闭开关即撤销权限（走 Shizuku、Root，或一键复制 ADB 命令）。
+关闭「一键直切」开关即撤销权限，同样会自动选择方式（Shizuku、Root 或可复制的 ADB 命令）；Shizuku 每次重启后都会停止，应用提示时请先重新启动它。
 
 ### 安装
 

@@ -3,6 +3,7 @@ package com.inputswitch.app
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 /**
@@ -10,6 +11,16 @@ import java.util.concurrent.TimeUnit
  * where the user has neither Shizuku running nor a PC at hand. Best effort.
  */
 object RootHelper {
+
+    /**
+     * Whether a `su` binary exists. Looked up, never executed — running it
+     * would raise a superuser prompt, which only a real grant attempt may do.
+     */
+    fun suAvailable(): Boolean {
+        val dirs = (System.getenv("PATH") ?: "").split(":") +
+            listOf("/system/bin", "/system/xbin", "/sbin", "/su/bin")
+        return dirs.any { File(it, "su").canExecute() }
+    }
 
     /**
      * Runs on a worker thread because `su` blocks for as long as the superuser

@@ -20,8 +20,8 @@ android {
         applicationId = "com.inputswitch.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 33
-        versionName = "1.16.0"
+        versionCode = 34
+        versionName = "1.17.0"
     }
 
     signingConfigs {

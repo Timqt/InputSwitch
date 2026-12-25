@@ -141,6 +141,12 @@ object ShizukuHelper {
         }
     }
 
+    /** Shizuku's own screen, so the user can start it. */
+    fun openApp(context: Context) {
+        val launch = context.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE) ?: return
+        context.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     fun openDownloadPage(context: Context) {
         context.startActivity(
             android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SHIZUKU_RELEASES_URL))

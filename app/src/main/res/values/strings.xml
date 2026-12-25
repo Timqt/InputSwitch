@@ -12,16 +12,12 @@
     <string name="sec_entries">Entry points</string>
 
     <string name="perm_secure_title">Direct switching</string>
-    <string name="root_grant">Root grant</string>
     <string name="root_requesting">Requesting Root access — confirm the superuser prompt</string>
     <string name="toast_root_granted">Direct switching granted via Root</string>
-    <string name="toast_root_failed">Root operation failed — device not rooted or access denied</string>
 
     <string name="direct_off_title">Turn off direct switching</string>
-    <string name="direct_off_text">This revokes the WRITE_SECURE_SETTINGS permission — every entry point falls back to the system picker dialog.</string>
-    <string name="direct_off_confirm">Turn off &amp; revoke</string>
+    <string name="direct_pending">Start Shizuku, then come back — it continues on its own</string>
     <string name="toast_direct_off">Direct switching is off</string>
-    <string name="toast_revoke_failed">Could not revoke — use the ADB command below</string>
     <string name="adb_revoke_title">Revoke the permission via ADB</string>
     <string name="perm_shizuku_title">Shizuku authorization</string>
     <string name="shizuku_not_installed">not installed</string>
@@ -29,11 +25,14 @@
     <string name="shizuku_not_granted">not authorized</string>
     <string name="shizuku_ready">ready</string>
     <string name="shizuku_install">Install Shizuku</string>
-    <string name="shizuku_how_to_start">How to start</string>
+    <string name="shizuku_install_title">Install Shizuku</string>
+    <string name="shizuku_install_text">Shizuku is a free, open-source tool that lets apps receive system permissions. Install it, start it, then come back — this continues on its own.</string>
+    <string name="shizuku_download">Go to download</string>
+    <string name="shizuku_open">Open Shizuku</string>
     <string name="shizuku_authorize">Authorize</string>
     <string name="shizuku_grant">Grant direct switching</string>
     <string name="shizuku_start_title">Start Shizuku first</string>
-    <string name="shizuku_start_text">Shizuku is installed but not running.\n\n1. Open the Shizuku app.\n2. On Android 11+, tap \"Start via Wireless Debugging\" and follow its pairing steps (a computer is not needed).\n3. When Shizuku shows Running, come back and tap Authorize.</string>
+    <string name="shizuku_start_text">Shizuku is installed but not running.\n\n1. Tap \"Open Shizuku\".\n2. On Android 11+, tap \"Start via Wireless Debugging\" and follow its pairing steps (a computer is not needed).\n3. When Shizuku shows Running, come back — it continues on its own.</string>
     <string name="toast_shizuku_granted">Direct switching granted via Shizuku</string>
     <string name="toast_shizuku_failed">Grant failed — is Shizuku running?</string>
     <string name="perm_overlay_title">Display over other apps</string>
@@ -83,12 +82,9 @@
     <string name="notif_current">Current: %1$s</string>
     <string name="notif_action_picker">Other…</string>
     <string name="notif_action_pick">Choose keyboard…</string>
-    <string name="more">More</string>
-    <string name="more_adb">ADB grant (guide)</string>
-    <string name="more_shizuku">Shizuku authorization</string>
     <string name="direct_on_title">Turn on direct switching</string>
-    <string name="direct_on_text">This grants WRITE_SECURE_SETTINGS (via Shizuku, Root, or the ADB command below) so every entry point switches in one tap.</string>
-    <string name="direct_on_confirm">Turn on &amp; grant</string>
+    <string name="method_shizuku">Shizuku (no computer needed)</string>
+    <string name="method_adb">ADB command from a computer</string>
 
     <string name="more_debug">Debug log</string>
     <string name="debug_log_title">Debug log</string>

@@ -47,7 +47,6 @@ class MainActivity : Activity() {
     private lateinit var btnUpdateClose: TextView
     private lateinit var updateIgnored: TextView
     private lateinit var pillMode: TextView
-    private lateinit var btnMore: TextView
     private lateinit var btnDebug: TextView
     private lateinit var imeContainer: LinearLayout
     private lateinit var swFloating: android.widget.Switch
@@ -79,7 +78,8 @@ class MainActivity : Activity() {
         if (requestCode == ShizukuHelper.REQUEST_CODE) {
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                if (grantResult == PackageManager.PERMISSION_GRANTED) tryGrantViaShizuku()
+                if (grantResult == PackageManager.PERMISSION_GRANTED) applyPendingDirect()
+                else pendingDirect = null
                 refresh()
             }
         }
@@ -108,7 +108,6 @@ class MainActivity : Activity() {
         btnUpdateClose = findViewById(R.id.btn_update_close)
         updateIgnored = findViewById(R.id.update_ignored)
         pillMode = findViewById(R.id.pill_mode)
-        btnMore = findViewById(R.id.btn_more)
         btnDebug = findViewById(R.id.btn_debug)
         imeContainer = findViewById(R.id.ime_container)
         swFloating = findViewById(R.id.sw_floating)
@@ -133,7 +132,6 @@ class MainActivity : Activity() {
         btnUpdateDismiss.setOnClickListener { dismissUpdate() }
         updateIgnored.setOnClickListener { restoreUpdate() }
         textCheckUpdate.setOnClickListener { checkNow(auto = false) }
-        btnMore.setOnClickListener { showMoreMenu() }
         btnDebug.setOnClickListener { showDebugLog() }
 
         // Shizuku binder may appear/authorize while we're open; keep in sync.
@@ -185,7 +183,7 @@ class MainActivity : Activity() {
         directCard.root.setOnClickListener { swDirect.performClick() }
         swDirect.setOnCheckedChangeListener { _, checked ->
             if (syncing) return@setOnCheckedChangeListener
-            if (checked) confirmDirectOn() else confirmDirectOff()
+            requestDirect(checked)
         }
 
         btnShizuku = keycapButton()
@@ -284,10 +282,17 @@ class MainActivity : Activity() {
         card.status.setTextColor(getColor(if (ok) R.color.ok else R.color.muted))
     }
 
+    private fun showShizukuCard(show: Boolean) {
+        shizukuCard.root.visibility = if (show) View.VISIBLE else View.GONE
+        val lp = directCard.root.layoutParams as GridLayout.LayoutParams
+        lp.columnSpec = GridLayout.spec(0, if (show) 1 else 2, if (show) 1f else 2f)
+        directCard.root.layoutParams = lp
+    }
+
     private fun shizukuAction() {
         when {
             !ShizukuHelper.installed(this) -> ShizukuHelper.openDownloadPage(this)
-            !ShizukuHelper.running() -> showShizukuStartGuide()
+            !ShizukuHelper.running() -> showShizukuStartGuide(!ImeSwitcher.canDirectSwitch(this))
             !ShizukuHelper.permitted() -> ShizukuHelper.requestPermission(this)
             !ImeSwitcher.canDirectSwitch(this) -> tryGrantViaShizuku()
         }
@@ -315,6 +320,11 @@ class MainActivity : Activity() {
             FloatingService.start(this)
         }
         refresh()
+        // Back from starting Shizuku: finish what the switch asked for, now that it can.
+        pendingDirect?.let { wanted ->
+            if (ImeSwitcher.canDirectSwitch(this) == wanted) pendingDirect = null
+            else if (ShizukuHelper.running()) applyPendingDirect()
+        }
         // Auto check for updates once per process launch, then manual anytime.
         if (!autoCheckDone) {
             autoCheckDone = true
@@ -364,8 +374,19 @@ class MainActivity : Activity() {
         val direct = ImeSwitcher.canDirectSwitch(this)
 
         pillMode.setText(if (direct) R.string.mode_on else R.string.mode_off)
-        setStatus(directCard, direct)
+        if (pendingDirect == null) {
+            setStatus(directCard, direct)
+        } else {
+            // The switch was flipped and the user went off to start Shizuku.
+            directCard.dot.setBackgroundResource(R.drawable.dot_muted)
+            directCard.status.setText(R.string.direct_pending)
+            directCard.status.setTextColor(getColor(R.color.muted))
+        }
         swDirect.isChecked = direct
+        // The Shizuku card is one way of getting the permission; once it is
+        // granted it is noise (Shizuku stops at every reboot), so hide it and
+        // let the direct-switch card take the whole row.
+        showShizukuCard(!direct)
 
         val installed = ShizukuHelper.installed(this)
         val running = installed && ShizukuHelper.running()
@@ -384,7 +405,7 @@ class MainActivity : Activity() {
         btnShizuku.setText(
             when {
                 !installed -> R.string.shizuku_install
-                !running -> R.string.shizuku_how_to_start
+                !running -> R.string.shizuku_open
                 !permitted -> R.string.shizuku_authorize
                 else -> R.string.shizuku_grant
             }
@@ -716,48 +737,11 @@ class MainActivity : Activity() {
     private fun tryGrantViaShizuku() {
         ShizukuHelper.grantSelf(this) { ok ->
             runOnUiThread {
-                Toast.makeText(
-                    this,
-                    getString(if (ok) R.string.toast_shizuku_granted else R.string.toast_shizuku_failed),
-                    Toast.LENGTH_SHORT
-                ).show()
+                if (isDestroyed) return@runOnUiThread
+                Toast.makeText(this, if (ok) R.string.toast_shizuku_granted else R.string.toast_shizuku_failed, Toast.LENGTH_SHORT).show()
                 onDirectSwitchChanged()
             }
         }
-    }
-
-    private fun showShizukuStartGuide() {
-        android.app.AlertDialog.Builder(this)
-            .setTitle(R.string.shizuku_start_title)
-            .setMessage(R.string.shizuku_start_text)
-            .setPositiveButton(R.string.close, null)
-            .show()
-    }
-
-    private fun showMoreMenu() {
-        val items = arrayOf(
-            getString(R.string.more_adb),
-            getString(R.string.root_grant),
-            getString(R.string.more_shizuku)
-        )
-        android.app.AlertDialog.Builder(this)
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> showAdbCommand(
-                        R.string.adb_guide_title,
-                        "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
-                    )
-                    1 -> {
-                        if (ImeSwitcher.canDirectSwitch(this)) {
-                            refresh()
-                        } else {
-                            doRootGrant(showAdbOnFail = false)
-                        }
-                    }
-                    2 -> shizukuAction()
-                }
-            }
-            .show()
     }
 
     /** Debug log viewer: selectable text plus a one-tap copy. */
@@ -785,101 +769,120 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun confirmDirectOn() {
+    /**
+     * Turns direct switching on or off by whichever way works on this device,
+     * cheapest first: Shizuku when it is ready, Root when the device has it,
+     * then Shizuku in whatever state it is in, and a choice of methods
+     * otherwise. A step that needs the user elsewhere (starting or installing
+     * Shizuku) leaves [pendingDirect] behind; coming back resumes it.
+     */
+    private fun requestDirect(enable: Boolean) {
+        when {
+            shizukuReady() -> if (enable) tryGrantViaShizuku() else tryRevokeViaShizuku()
+            RootHelper.suAvailable() -> doRoot(enable)
+            ShizukuHelper.running() -> {
+                pendingDirect = enable
+                ShizukuHelper.requestPermission(this)
+            }
+            ShizukuHelper.installed(this) -> showShizukuStartGuide(enable)
+            else -> showMethodSheet(enable)
+        }
+    }
+
+    private fun shizukuReady() = ShizukuHelper.running() && ShizukuHelper.permitted()
+
+    /** Shizuku just allowed this app: carry on with what the switch asked for. */
+    private fun applyPendingDirect() {
+        val wanted = pendingDirect ?: return
+        pendingDirect = null
+        requestDirect(wanted)
+    }
+
+    private fun tryRevokeViaShizuku() {
+        ShizukuHelper.revokeDirectSwitch(this) { ok ->
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                Toast.makeText(
+                    this,
+                    getString(if (ok) R.string.toast_direct_off else R.string.toast_shizuku_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
+                onDirectSwitchChanged()
+            }
+        }
+    }
+
+    /** Shizuku is installed but not running: send the user to start it; [onResume] resumes. */
+    private fun showShizukuStartGuide(enable: Boolean) {
+        pendingDirect = enable
         android.app.AlertDialog.Builder(this)
-            .setTitle(R.string.direct_on_title)
-            .setMessage(R.string.direct_on_text)
-            .setPositiveButton(R.string.direct_on_confirm) { _, _ -> doGrantDirect() }
-            .setNegativeButton(R.string.close, null)
+            .setTitle(R.string.shizuku_start_title)
+            .setMessage(R.string.shizuku_start_text)
+            .setPositiveButton(R.string.shizuku_open) { _, _ -> ShizukuHelper.openApp(this) }
+            .setNegativeButton(R.string.close) { _, _ -> pendingDirect = null }
+            .setOnCancelListener { pendingDirect = null }
             .show()
     }
 
-    private fun confirmDirectOff() {
+    /** Neither Shizuku nor Root is at hand: the user picks a way to authorize. */
+    private fun showMethodSheet(enable: Boolean) {
+        pendingDirect = enable
         android.app.AlertDialog.Builder(this)
-            .setTitle(R.string.direct_off_title)
-            .setMessage(R.string.direct_off_text)
-            .setPositiveButton(R.string.direct_off_confirm) { _, _ -> doRevokeDirect() }
-            .setNegativeButton(R.string.close, null)
+            .setTitle(if (enable) R.string.direct_on_title else R.string.direct_off_title)
+            .setItems(arrayOf(getString(R.string.method_shizuku), getString(R.string.method_adb))) { _, which ->
+                if (which == 0) {
+                    showShizukuInstallGuide()
+                } else {
+                    pendingDirect = null
+                    showAdbCommand(enable)
+                }
+            }
+            .setNegativeButton(R.string.close) { _, _ -> pendingDirect = null }
+            .setOnCancelListener { pendingDirect = null }
+            .show()
+    }
+
+    private fun showShizukuInstallGuide() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.shizuku_install_title)
+            .setMessage(R.string.shizuku_install_text)
+            .setPositiveButton(R.string.shizuku_download) { _, _ -> ShizukuHelper.openDownloadPage(this) }
+            .setNegativeButton(R.string.close) { _, _ -> pendingDirect = null }
+            .setOnCancelListener { pendingDirect = null }
             .show()
     }
 
     private var rootBusy = false
 
-    private fun doRootGrant(showAdbOnFail: Boolean) {
+    private fun doRoot(enable: Boolean) {
         if (rootBusy) return
         rootBusy = true
         Toast.makeText(this, R.string.root_requesting, Toast.LENGTH_LONG).show()
-        RootHelper.grantSelf(this) { ok ->
+        val done = callback@ { ok: Boolean ->
             rootBusy = false
-            if (isDestroyed) return@grantSelf
+            if (isDestroyed) return@callback
             if (ok) {
-                Toast.makeText(this, R.string.toast_root_granted, Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this,
+                    if (enable) R.string.toast_root_granted else R.string.toast_direct_off,
+                    Toast.LENGTH_SHORT
+                ).show()
                 onDirectSwitchChanged()
-            } else if (showAdbOnFail) {
-                showAdbCommand(
-                    R.string.adb_guide_title,
-                    "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
-                )
             } else {
-                Toast.makeText(this, R.string.toast_root_failed, Toast.LENGTH_SHORT).show()
-                refresh()
+                // Root did not work (denied, or the prompt could not be answered): offer the other ways.
+                showMethodSheet(enable)
             }
         }
+        if (enable) RootHelper.grantSelf(this, done) else RootHelper.revokeSelf(this, done)
     }
 
-    private fun doRootRevoke(showAdbOnFail: Boolean) {
-        if (rootBusy) return
-        rootBusy = true
-        Toast.makeText(this, R.string.root_requesting, Toast.LENGTH_LONG).show()
-        RootHelper.revokeSelf(this) { ok ->
-            rootBusy = false
-            if (isDestroyed) return@revokeSelf
-            if (ok) {
-                Toast.makeText(this, R.string.toast_direct_off, Toast.LENGTH_SHORT).show()
-                onDirectSwitchChanged()
-            } else if (showAdbOnFail) {
-                showAdbCommand(
-                    R.string.adb_revoke_title,
-                    "adb shell pm revoke $packageName android.permission.WRITE_SECURE_SETTINGS"
-                )
-            } else {
-                Toast.makeText(this, R.string.toast_revoke_failed, Toast.LENGTH_SHORT).show()
-                refresh()
-            }
-        }
-    }
-
-    private fun doGrantDirect() {
-        when {
-            ShizukuHelper.running() && ShizukuHelper.permitted() -> tryGrantViaShizuku()
-            else -> doRootGrant(showAdbOnFail = true)
-        }
-    }
-
-    private fun doRevokeDirect() {
-        when {
-            ShizukuHelper.running() && ShizukuHelper.permitted() ->
-                ShizukuHelper.revokeDirectSwitch(this) { ok ->
-                    runOnUiThread {
-                        Toast.makeText(
-                            this,
-                            getString(
-                                if (ok) R.string.toast_direct_off else R.string.toast_revoke_failed
-                            ),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        onDirectSwitchChanged()
-                    }
-                }
-            else -> doRootRevoke(showAdbOnFail = true)
-        }
-    }
-
-    private fun showAdbCommand(titleRes: Int, command: String) {
-        val message = getString(R.string.adb_guide_text, command)
+    private fun showAdbCommand(enable: Boolean) {
+        val command = "adb shell pm ${if (enable) "grant" else "revoke"} $packageName " +
+            "android.permission.WRITE_SECURE_SETTINGS"
+        val title = if (enable) R.string.adb_guide_title else R.string.adb_revoke_title
         android.app.AlertDialog.Builder(this)
-            .setTitle(titleRes)
-            .setMessage(message)
+            .setTitle(title)
+            .setMessage(getString(R.string.adb_guide_text, command))
             .setPositiveButton(R.string.copy) { _, _ ->
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("adb", command))
@@ -891,5 +894,9 @@ class MainActivity : Activity() {
 
     companion object {
         private var autoCheckDone = false
+
+        /** The switch was flipped but the user still has to start or install
+         *  Shizuku; this is the state to finish once they come back. */
+        private var pendingDirect: Boolean? = null
     }
 }
